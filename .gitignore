@@ -1,0 +1,90 @@
+# Local system files and Python caches
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Local credentials; keep a sanitized example if needed
+.env
+.env.*
+!.env.example
+!.env.server.example
+/.local/
+
+# Large data, remote run outputs and temporary storage
+/data/
+/raw_data/
+/processed/
+/runs/
+/cache/
+/tmp/
+# Generated document import staging
+/doc-fetch-resources/
+/draft_*_folder/
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+
+# Local third-party reading copies; origins and pinned commits in references/README.md
+/references/code/
+/references/papers/*.pdf
+
+# Terraform local state and downloaded providers
+.terraform/
+*.tfstate
+*.tfstate.*
+
+.claude/handoff/
+
+# ICT private drafts and local exports
+/*.docx
+/*.pdf
+/output/
+/outputs/
+
+# Local competition forms, editor state and private identity overrides
+/*.zip
+/*.doc
+/*.pptx
+/*.xlsx
+/.codeartsdoer/
+/.arts/
+/.security/
+/src/ai4s_query/members.json
+*.pem
+*.key
+
+# Original team's infrastructure stays local
+/.env.example
+/.env.server.example
+/coder/
+/compose*.yaml
+/docker/workspace/
+/configs/ai4s-*
+/configs/nginx-coder.conf
+/scripts/cache_terraform_providers.py
+/scripts/coder-cli.sh
+/scripts/configure_members.py
+/scripts/init_local_docker.py
+/scripts/lark-cli.sh
+/scripts/setup_shared_aiida.py
+/scripts/start_server_docker.sh
+/docs/meetings/2026-10-31-aiida-engine-work-allocation.md
+
+# Historical runs are linked at the source revision
+/experiments/R001-*/
+/experiments/R005-*/
+/experiments/R006-*/
+/experiments/R007-*/
+
+# Original artwork metadata and unused full-resolution exports
+/web/demo/assets/yanxu/prompts.json
+/web/demo/assets/yanxu/*-workflow.png
+/web/demo/assets/yanxu/empty-*.png
+/web/demo/assets/yanxu/og-image.png
+/web/demo/assets/yanxu/yanxu-icon.png
+/web/demo/assets/yanxu/yanxu-icon-512.png
