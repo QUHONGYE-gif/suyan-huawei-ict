@@ -11,7 +11,10 @@
 | [ECS 运行与配置](ecs.png) | 12:25:51 | suyan-ict-ecs 位于西南-贵阳一，使用 Ubuntu 24.04、2 vCPU、4 GiB 内存和 40 GiB 系统盘。 |
 | [RDS PostgreSQL 实例](rds.png) | 12:25:37 | suyan-ict-pg 为 PostgreSQL 16 单机实例，1 vCPU、2 GB 内存、40 GB SSD 云盘。 |
 | [原 Redis 实例](redis-main.png) | 12:44:37 | suyan-ict-redis 使用密码访问，公网关闭。临时实例只供 T2 验收，工作台仍使用原实例。 |
-| [OBS 私有桶列表](obs-bucket.png) | 12:58:19 | 截图时桶列表显示私有桶、0 个对象、0 Byte。后续对象写入与校验另见实测记录，不能从这张图判断桶内已有文件。 |
+| [OBS 私有桶列表](obs-bucket.png) | 12:58:19 | 12:58 留图时，私有桶显示 0 个对象、0 Byte。18:28 的桶用量截图显示 3 个对象。 |
+| [OBS 桶根目录](obs-root.png) | 18:28:31 | 对象页显示西南-贵阳一的标准存储桶，根目录下有 suyan 文件夹。 |
+| [OBS 私有桶用量](obs-count.png) | 18:28:48 | 控制台显示私有桶内有 3 个对象，占用 2.47 KB。与 12:58 的空桶画面可作对照。 |
+| [OBS 对象目录列表](obs-objects.png) | 18:29:35 | 对象页列出 3 个子目录，大小栏均为“未统计”。单个文件的大小和摘要见读回记录。 |
 | [MaaS 当日调用统计](maas.png) | 18:16:19 | DeepSeek-V4.1-Flash-1017 在截图所选当日范围内累计 12 次调用、0 次失败，共 42,156 tokens。统计包括所选范围内的全部调用，不将其全部归给单次验收。 |
 
 ## DCS 双实例
@@ -28,7 +31,17 @@
 
 ![原 Redis 实例详情](redis-main.png)
 
+## OBS 对象与用量
+
+三份对象的读回记录均为 HTTP 200。连通性测试、MaaS 和用电汇总对象分别为 69、663 和 1,793 字节，共 2,525 字节。三份本地备份的 SHA-256 均与读回记录一致。
+
 ![OBS 建桶阶段](obs-bucket.png)
+
+![OBS 桶根目录](obs-root.png)
+
+![OBS 私有桶用量](obs-count.png)
+
+![OBS 对象目录列表](obs-objects.png)
 
 ## 模型调用
 
