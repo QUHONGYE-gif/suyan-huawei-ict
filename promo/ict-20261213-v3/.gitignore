@@ -1,0 +1,7 @@
+.venv/
+node_modules/
+build/
+previews/
+output/
+voice/
+__pycache__/

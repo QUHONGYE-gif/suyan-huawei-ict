@@ -1,0 +1,1286 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="structures/top7.js"></script>
+<script src="node_modules/three/build/three.min.js"></script>
+<script>
+// ===================================================================
+// 溯研 promo — every frame is a pure function of time t (seconds).
+// window.TL (timeline.json) is injected before renderFrame(t) is called.
+// ===================================================================
+const W = 1920, H = 1080;
+const mainCanvas = document.getElementById('c');
+const mainCtx = mainCanvas.getContext('2d');
+let ctx = mainCtx;
+let TNOW = 0;
+
+const SANS = '"PingFang SC","Hiragino Sans GB",sans-serif';
+const LATIN = '"Avenir Next","Helvetica Neue",sans-serif';
+const MONO = '"SF Mono",Menlo,monospace';
+const C = {
+  text: '#eef2ff', dim: '#aebee7', faint: '#5d6fa6',
+  blue: '#7097ff', violet: '#a188ff', cyan: '#53def6',
+  amber: '#ffb648', red: '#ff5f7a', green: '#5ef2b0',
+};
+
+// ---------- math ----------
+function rng(seed) {
+  return function () {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const E = {
+  out: t => 1 - Math.pow(1 - t, 3),
+  in: t => t * t * t,
+  inOut: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+  outBack: t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); },
+  outExpo: t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t),
+};
+const TAU = Math.PI * 2;
+
+// ---------- color ----------
+function rgbOf(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function rgba(hex, a) { const [r, g, b] = rgbOf(hex); return `rgba(${r},${g},${b},${a})`; }
+function mixHex(h1, h2, t) {
+  const a = rgbOf(h1), b = rgbOf(h2);
+  const c = a.map((v, i) => Math.round(lerp(v, b[i], clamp(t))));
+  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+const lighten = (h, t = .45) => mixHex(h, '#ffffff', t);
+const darken = (h, t = .55) => mixHex(h, '#050a20', t);
+const CHAIN_STOPS = ['#4f7dff', '#7d6bff', '#a965ff', '#47d8ff'];
+function chainColor(u) {
+  const x = clamp(u) * (CHAIN_STOPS.length - 1); const i = Math.min(CHAIN_STOPS.length - 2, Math.floor(x));
+  return mixHex(CHAIN_STOPS[i], CHAIN_STOPS[i + 1], x - i);
+}
+
+// ---------- drawing primitives ----------
+function setFont(size, weight = 400, fam = SANS) { ctx.font = `${weight} ${size}px ${fam}`; }
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function glassPanel(x, y, w, h, r, o = {}) {
+  const a = o.alpha ?? 1; if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha *= a;
+  const fill = ctx.createLinearGradient(x, y, x, y + h);
+  fill.addColorStop(0, `rgba(150,175,255,${o.fillTop ?? .13})`); fill.addColorStop(1, `rgba(90,110,220,${o.fillBottom ?? .05})`);
+  roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill();
+  const edge = ctx.createLinearGradient(x, y, x + w, y + h);
+  edge.addColorStop(0, rgba(o.edge || '#b9c8ff', .55)); edge.addColorStop(.5, rgba(o.edge || '#b9c8ff', .12)); edge.addColorStop(1, rgba(o.edge2 || '#a37bff', .45));
+  ctx.strokeStyle = edge; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.restore();
+}
+
+function glow(x, y, r, col, a) {
+  if (a <= 0 || r <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, rgba(col, a)); g.addColorStop(.35, rgba(col, a * .35)); g.addColorStop(1, rgba(col, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.restore();
+}
+
+// Per-character reveal text. Returns {x, w}.
+function charText(str, x, y, o = {}) {
+  const size = o.size || 48, sp = o.spacing || 0, p = o.p ?? 1, stagger = o.stagger ?? .07;
+  const rise = o.rise ?? size * .35, alpha = o.alpha ?? 1;
+  setFont(size, o.weight || 500, o.fam || SANS);
+  const chars = [...str];
+  const widths = chars.map(c => ctx.measureText(c).width + sp);
+  const total = widths.reduce((a, b) => a + b, 0) - sp;
+  const sx = o.align === 'left' ? x : o.align === 'right' ? x - total : x - total / 2;
+  if (alpha <= 0 || p <= 0) return { x: sx, w: total };
+  let fill = o.color || C.text;
+  if (o.grad) {
+    const g = ctx.createLinearGradient(sx, y - size, sx + total, y);
+    o.grad.forEach((c, i) => g.addColorStop(i / (o.grad.length - 1), c)); fill = g;
+  }
+  const baseAlpha = ctx.globalAlpha;
+  ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillStyle = fill;
+  if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = o.glowBlur || 24; }
+  const span = 1 + stagger * (chars.length - 1);
+  let cx = sx;
+  for (let k = 0; k < chars.length; k++) {
+    const cp = clamp(p * span - k * stagger);
+    if (cp > 0) {
+      const e = E.out(cp); ctx.globalAlpha = baseAlpha * alpha * e;
+      ctx.fillText(chars[k], cx, y + (1 - e) * rise);
+    }
+    cx += widths[k];
+  }
+  ctx.restore();
+  return { x: sx, w: total };
+}
+
+function textWidth(str, size, weight, fam = SANS, sp = 0) {
+  setFont(size, weight, fam); return [...str].reduce((a, c) => a + ctx.measureText(c).width + sp, 0) - sp;
+}
+
+function lightSweep(x, y, w, h, p, a = .35) {
+  if (p <= 0 || p >= 1) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  const bx = x - 260 + (w + 520) * p;
+  const g = ctx.createLinearGradient(bx - 160, 0, bx + 160, 0);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, `rgba(220,230,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.transform(1, 0, -.35, 1, 0, 0); ctx.fillRect(bx - 160 + y * .35, y, 320 + h, h);
+  ctx.restore();
+}
+
+const wordCanvas = document.createElement('canvas'); wordCanvas.width = W; wordCanvas.height = H;
+// Big gradient word with glow; the light sweep only touches the glyphs.
+function heroWord(str, x, y, size, spacing, alpha, sweepP) {
+  if (alpha <= 0) return;
+  const g2 = wordCanvas.getContext('2d');
+  g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, W, H);
+  g2.font = `600 ${size}px ${SANS}`; g2.letterSpacing = spacing + 'px'; g2.textAlign = 'center'; g2.textBaseline = 'alphabetic';
+  const tw = g2.measureText(str).width;
+  const g = g2.createLinearGradient(x - tw / 2, y - size, x + tw / 2, y);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(.5, '#c6d2ff'); g.addColorStop(1, '#b89cff');
+  g2.fillStyle = g; g2.fillText(str, x + spacing / 2, y);
+  if (sweepP > 0 && sweepP < 1) {
+    g2.globalCompositeOperation = 'source-atop';
+    const bx = x - tw / 2 - 200 + (tw + 400) * sweepP;
+    const sg = g2.createLinearGradient(bx - 120, 0, bx + 120, 0);
+    sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(.5, 'rgba(255,255,255,.95)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    g2.fillStyle = sg; g2.fillRect(bx - 120, y - size * 1.2, 240, size * 1.5);
+    g2.globalCompositeOperation = 'source-over';
+  }
+  ctx.save(); ctx.globalAlpha *= alpha;
+  ctx.shadowColor = rgba(C.violet, .8); ctx.shadowBlur = 50; ctx.drawImage(wordCanvas, 0, 0);
+  ctx.shadowBlur = 0; ctx.drawImage(wordCanvas, 0, 0); ctx.restore();
+}
+
+function hexPoints(x, y, r, rot = 0) {
+  const pts = [];
+  for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + k * Math.PI / 3 + rot; pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
+  return pts;
+}
+function polyPath(pts) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); }
+
+// Artifact badge: a glass lens showing the real result inside (backbone / sequence / structure).
+const KIND_COLOR = { backbone: C.blue, sequence: C.violet, structure: C.cyan };
+const TOP7_SEQ = 'DIQVQVNIDDNGKNFDYTYTVTTESELQKVLNELDYIKKQGAKRVRISITARTKKEAEKFAAILIKVFAELGYNDINVTFDGDTVTVEGQL';
+function residueColor(ch) {
+  return 'AILMFVWC'.includes(ch) ? '#8fb0ff' : 'KRH'.includes(ch) ? C.cyan : 'DE'.includes(ch) ? C.amber : 'G'.includes(ch) ? '#ffffff' : '#d7c4ff';
+}
+function drawSequenceGlyph(x, y, r, phase) {
+  const n = 7, off = Math.floor(phase * 40) % TOP7_SEQ.length, pts = [];
+  for (let k = 0; k < n; k++) { const u = k / (n - 1); pts.push([x - r * .7 + u * r * 1.4, y + Math.sin(u * Math.PI * 2 + phase * TAU) * r * .2]); }
+  ctx.strokeStyle = 'rgba(200,190,255,.7)'; ctx.lineWidth = Math.max(1, r * .05);
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.stroke();
+  pts.forEach((p, k) => {
+    const ch = TOP7_SEQ[(off + k) % TOP7_SEQ.length], col = residueColor(ch), rr = r * .15;
+    const g = ctx.createRadialGradient(p[0] - rr * .3, p[1] - rr * .35, rr * .1, p[0], p[1], rr);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(.35, col); g.addColorStop(1, darken(col, .45));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, TAU); ctx.fill();
+    if (r >= 30) { ctx.fillStyle = '#0b1030'; ctx.font = `700 ${Math.round(rr * 1.15)}px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ch, p[0], p[1] + 1); }
+  });
+}
+function drawArtifact(kind, x, y, r, o = {}) {
+  const a = o.alpha ?? 1; if (a <= 0 || r <= 3) return;
+  const ring = o.ring || KIND_COLOR[kind], g = o.glow ?? 1;
+  ctx.save(); ctx.globalAlpha *= a;
+  glow(x, y, r * 2.5 * g, ring, .3 * g);
+  const body = ctx.createRadialGradient(x - r * .3, y - r * .35, r * .1, x, y, r);
+  body.addColorStop(0, 'rgba(38,50,120,.96)'); body.addColorStop(1, 'rgba(6,10,36,.96)');
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = body; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r - 1.5, 0, TAU); ctx.clip();
+  const phase = o.phase ?? (TNOW * .06 + x * .0007 + y * .0003);
+  if (kind === 'sequence') drawSequenceGlyph(x, y, r, phase); else Mol.thumb(kind, x, y, r * 2.2, phase);
+  const hl = ctx.createLinearGradient(x, y - r, x, y);
+  hl.addColorStop(0, 'rgba(255,255,255,.2)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = hl; ctx.beginPath(); ctx.ellipse(x, y - r * .5, r * .78, r * .42, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = Math.max(1.5, r * .055); ctx.strokeStyle = ring; ctx.shadowColor = ring; ctx.shadowBlur = 14;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+  ctx.restore();
+  if (o.label) charText(o.label, x, y + r + 32, { size: o.labelSize || 24, weight: 500, alpha: a, color: o.labelColor || C.text });
+  if (o.sub) charText(o.sub, x, y + r + 60, { size: 17, weight: 400, fam: MONO, alpha: a * .8, color: C.dim });
+}
+
+// 溯研 emblem: hexagon frame + a small provenance graph with a trace loop.
+function drawEmblem(x, y, r, p = 1, alpha = 1) {
+  if (alpha <= 0 || p <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; const emblemAlpha = ctx.globalAlpha;
+  glow(x, y, r * 2.2, C.violet, .25 * p);
+  const pts = hexPoints(x, y, r);
+  const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+  g.addColorStop(0, '#7fa2ff'); g.addColorStop(.55, '#a77bff'); g.addColorStop(1, '#4fe3ff');
+  const per = r * 6, drawn = per * E.inOut(clamp(p * 1.4));
+  ctx.setLineDash([drawn, per]); ctx.lineWidth = Math.max(2, r * .07); ctx.strokeStyle = g; ctx.lineJoin = 'round';
+  polyPath(pts); ctx.stroke(); ctx.setLineDash([]);
+  const q = E.out(prog(p, .45, 1));
+  if (q > 0) {
+    const top = [x, y - r * .38], bl = [x - r * .34, y + r * .26], br = [x + r * .34, y + r * .26];
+    ctx.globalAlpha = emblemAlpha * q; ctx.lineWidth = Math.max(1.5, r * .045); ctx.strokeStyle = 'rgba(200,215,255,.85)';
+    ctx.beginPath(); ctx.moveTo(...bl); ctx.lineTo(...top); ctx.lineTo(...br); ctx.stroke();
+    ctx.setLineDash([r * .06, r * .06]); ctx.strokeStyle = rgba(C.cyan, .9);
+    ctx.beginPath(); ctx.arc(x, y - r * .02, r * .5, Math.PI * .15, Math.PI * .85); ctx.stroke(); ctx.setLineDash([]);
+    [[top, '#ffffff', .11], [bl, '#8fb0ff', .09], [br, C.amber, .09]].forEach(([pt, c, s]) => {
+      glow(pt[0], pt[1], r * .45, c, .5); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(pt[0], pt[1], r * s, 0, TAU); ctx.fill();
+    });
+  }
+  ctx.restore();
+}
+
+function drawPerson(x, y, s, col, alpha, name) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha;
+  glow(x, y, 90 * s, col, .25);
+  const R = 46 * s;
+  const disc = ctx.createLinearGradient(x, y - R, x, y + R);
+  disc.addColorStop(0, rgba(lighten(col, .3), .35)); disc.addColorStop(1, rgba(darken(col, .4), .35));
+  ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fillStyle = disc; ctx.fill();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = rgba(lighten(col, .5), .8); ctx.stroke();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, R - 2, 0, TAU); ctx.clip();
+  const body = ctx.createLinearGradient(x, y - R * .5, x, y + R);
+  body.addColorStop(0, 'rgba(235,240,255,.95)'); body.addColorStop(1, rgba(lighten(col, .4), .7));
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.arc(x, y - R * .18, R * .3, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x, y + R * .78, R * .62, R * .52, 0, Math.PI, TAU); ctx.fill();
+  ctx.restore(); ctx.restore();
+  if (name) charText(name, x, y + R + 32, { size: 22 * Math.max(1, s), weight: 500, alpha: alpha * .9, color: C.dim });
+}
+
+// Cubic curve between two points with horizontal tangents.
+function curvePoint(a, b, t, bend = .5) {
+  const dx = (b[0] - a[0]) * bend;
+  const p1 = [a[0] + dx, a[1]], p2 = [b[0] - dx, b[1]], u = 1 - t;
+  return [u * u * u * a[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * b[0],
+          u * u * u * a[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * b[1]];
+}
+function drawLink(a, b, o = {}) {
+  const grow = o.grow ?? 1, alpha = o.alpha ?? 1; if (grow <= 0 || alpha <= 0) return;
+  const col = o.color || '#9db3ff', steps = 48, from = o.reverse ? 1 - grow : 0, to = o.reverse ? 1 : grow;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) { const p = curvePoint(a, b, lerp(from, to, i / steps), o.bend ?? .5); i ? ctx.lineTo(...p) : ctx.moveTo(...p); }
+  if (o.dash) ctx.setLineDash(o.dash);
+  ctx.lineWidth = (o.width || 2) * 4; ctx.strokeStyle = rgba(col, .08); ctx.stroke();
+  ctx.lineWidth = o.width || 2; ctx.strokeStyle = rgba(col, o.lineAlpha ?? .55); ctx.stroke();
+  ctx.setLineDash([]);
+  if (o.flow && grow >= 1) {
+    for (let k = 0; k < o.flow.count; k++) {
+      const s = ((o.flow.t * o.flow.speed + k / o.flow.count) % 1 + 1) % 1;
+      const p = curvePoint(a, b, s, o.bend ?? .5);
+      glow(p[0], p[1], 14, col, .7); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], 2.2, 0, TAU); ctx.fill();
+    }
+  }
+  if (grow < 1) { const p = curvePoint(a, b, o.reverse ? from : to, o.bend ?? .5); glow(p[0], p[1], 26, col, .9); }
+  ctx.restore();
+}
+
+function pill(x, y, label, col, o = {}) {
+  const a = o.alpha ?? 1, s = o.scale ?? 1; if (a <= 0 || s <= 0) return;
+  const size = o.size || 26, w = textWidth(label, size, 600) + size * 1.6 + (o.icon ? size : 0), h = size * 1.9;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.scale(s, s);
+  glow(0, 0, w * .7, col, .22);
+  roundRect(-w / 2, -h / 2, w, h, h / 2); ctx.fillStyle = rgba(darken(col, .7), .75); ctx.fill();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = rgba(col, .9); ctx.stroke();
+  ctx.restore();
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.scale(s, s);
+  let tx = -w / 2 + size * .8;
+  if (o.icon === 'check') {
+    ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.moveTo(tx, 0); ctx.lineTo(tx + size * .3, size * .3); ctx.lineTo(tx + size * .75, -size * .3); ctx.stroke(); tx += size;
+  }
+  setFont(size, 600); ctx.fillStyle = lighten(col, .55); ctx.textBaseline = 'middle'; ctx.fillText(label, tx, 2);
+  ctx.restore();
+}
+
+// ===================================================================
+// Background, bloom, grain, vignette
+// ===================================================================
+const DUST = []; { const r = rng(7); for (let i = 0; i < 340; i++) DUST.push({ x: r() * W, y: r() * H, z: .2 + r() * .8, ph: r() * TAU, f: .4 + r() * 1.4, vx: (r() - .5) * 10, vy: -3 - r() * 7 }); }
+const BOKEH = []; { const r = rng(21); for (let i = 0; i < 16; i++) BOKEH.push({ x: r() * W, y: r() * H, R: 40 + r() * 120, a: .025 + r() * .045, vx: (r() - .5) * 14, vy: (r() - .5) * 8, c: [C.blue, C.violet, C.cyan][i % 3] }); }
+
+function drawBackground(t, pain) {
+  const g = ctx.createRadialGradient(W * .5, H * .42, 40, W * .5, H * .5, W * .78);
+  g.addColorStop(0, mixHex('#0c1a52', '#2e1028', pain * .7)); g.addColorStop(.5, mixHex('#060d2c', '#12081c', pain * .6)); g.addColorStop(1, '#010309');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  [[.22, .28, '#3448ff', .09], [.78, .68, '#7b3dff', .08], [.6, .16, '#18b0ff', .04], [.35, .85, '#5a2cff', .04]].forEach((b, i) => {
+    const x = W * (b[0] + .07 * Math.sin(t * .06 + i * 2.1)), y = H * (b[1] + .06 * Math.cos(t * .05 + i * 1.3)), R = W * .5;
+    const col = mixHex(b[2], '#ff3355', pain * .42);
+    const gg = ctx.createRadialGradient(x, y, 0, x, y, R); gg.addColorStop(0, rgba(col, b[3])); gg.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = gg; ctx.fillRect(0, 0, W, H);
+  });
+  for (const d of DUST) {
+    let x = (d.x + d.vx * t * d.z) % W; if (x < 0) x += W;
+    let y = (d.y + d.vy * t * d.z) % H; if (y < 0) y += H;
+    const tw = .3 + .7 * Math.pow(Math.sin(t * d.f + d.ph) * .5 + .5, 2);
+    ctx.fillStyle = `rgba(160,185,255,${.55 * tw * d.z})`; ctx.beginPath(); ctx.arc(x, y, .5 + d.z * 1.5, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBokeh(t) {
+  for (const b of BOKEH) {
+    let x = (b.x + b.vx * t) % (W + 300); if (x < -150) x += W + 300;
+    let y = (b.y + b.vy * t) % (H + 300); if (y < -150) y += H + 300;
+    glow(x - 150, y - 150, b.R, b.c, b.a);
+  }
+}
+
+const bloomCanvas = document.createElement('canvas'); bloomCanvas.width = W / 2; bloomCanvas.height = H / 2;
+const bloomCtx = bloomCanvas.getContext('2d');
+const contentCanvas = document.createElement('canvas'); contentCanvas.width = W; contentCanvas.height = H;
+const contentCtx = contentCanvas.getContext('2d');
+function bloom(strength) {
+  bloomCtx.clearRect(0, 0, W / 2, H / 2);
+  bloomCtx.filter = 'blur(10px) saturate(1.3)'; bloomCtx.drawImage(contentCanvas, 0, 0, W / 2, H / 2); bloomCtx.filter = 'none';
+  mainCtx.save(); mainCtx.globalCompositeOperation = 'lighter'; mainCtx.globalAlpha = strength;
+  mainCtx.drawImage(bloomCanvas, 0, 0, W, H); mainCtx.restore();
+}
+
+const vignette = document.createElement('canvas'); vignette.width = W; vignette.height = H;
+{ const v = vignette.getContext('2d'); const g = v.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .72);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,8,.72)'); v.fillStyle = g; v.fillRect(0, 0, W, H); }
+const GRAIN = [];
+{ const r = rng(99); for (let k = 0; k < 6; k++) { const c = document.createElement('canvas'); c.width = 960; c.height = 540; const g = c.getContext('2d'); const im = g.createImageData(960, 540);
+  for (let i = 0; i < im.data.length; i += 4) { const v = r() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } g.putImageData(im, 0, 0); GRAIN.push(c); } }
+
+// ===================================================================
+// Shared particle field: the shattered file (pain) becomes the logo (reveal).
+// ===================================================================
+const PARTS = []; { const r = rng(5); for (let i = 0; i < 1500; i++) { const a = r() * TAU, s = 160 + r() * 520;
+  PARTS.push({ ox: 680 + r() * 560, oy: 470 + r() * 140, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, size: .8 + r() * 1.8, c: r() < .2 ? C.cyan : r() < .5 ? C.violet : C.blue, ph: r() * TAU }); } }
+function scatterPos(p, tau) {
+  const k = 1.6, f = (1 - Math.exp(-k * tau)) / k;
+  return [p.ox + p.vx * f + 30 * Math.sin(tau * 1.3 + p.ph), p.oy + p.vy * f + 30 * Math.cos(tau * 1.1 + p.ph)];
+}
+let LOGO_TARGETS = null;
+function logoTargets() {
+  if (LOGO_TARGETS) return LOGO_TARGETS;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.font = `600 200px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+  g.letterSpacing = '40px'; g.fillText('溯研', W / 2 + 20, 545);
+  const data = g.getImageData(0, 0, W, H).data, pts = [];
+  for (let y = 0; y < H; y += 4) for (let x = 0; x < W; x += 4) if (data[(y * W + x) * 4 + 3] > 128) pts.push([x, y]);
+  const r = rng(11); for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+  LOGO_TARGETS = PARTS.map((_, i) => pts[i % pts.length]);
+  return LOGO_TARGETS;
+}
+
+// ===================================================================
+// Scenes. Signature: (lt local time, D duration, L narration lines [{s,d}], T global time)
+// ===================================================================
+const SCENES = {};
+
+// ---------- 1. Nobel opening ----------
+SCENES.open = (lt, D, L) => {
+  const draw = E.inOut(prog(lt, .4, 5.4));
+  const shift = E.inOut(prog(lt, L[0].s - .9, L[0].s + 1.1));
+  const cx = lerp(960, 1290, shift), cy = lerp(540, 520, shift);
+  Mol.cartoon({ cx, cy, size: lerp(1020, 900, shift) * (1 + .05 * lt / D), yaw: .5 + lt * .17, pitch: -.35 + .06 * Math.sin(lt * .4), progress: draw, side: .5 * prog(lt, 5.4, 8) });
+  charText('Top7 · PDB 1QYS', cx, cy + 400, { size: 18, fam: MONO, color: C.faint, spacing: 3, p: prog(lt, 5.4, 6.6), alpha: 1 - prog(lt, D - 1, D) });
+
+  const x0 = 170;
+  const out1 = 1 - E.inOut(prog(lt, L[1].s - .6, L[1].s + .1));
+  const p1 = prog(lt, L[0].s - .2, L[0].s + 1.2);
+  if (out1 > 0 && p1 > 0) {
+    const m = charText('2024', x0, 420, { size: 200, weight: 200, fam: LATIN, spacing: 14, align: 'left', p: p1, stagger: .14, alpha: out1, grad: ['#ffffff', '#c3cfff', '#9d86ff'] });
+    const ln = E.out(prog(lt, L[0].s + .5, L[0].s + 1.7));
+    ctx.save(); ctx.globalAlpha *= out1; const lg = ctx.createLinearGradient(x0, 0, x0 + 560, 0);
+    lg.addColorStop(0, 'rgba(160,180,255,.9)'); lg.addColorStop(1, 'rgba(160,180,255,0)'); ctx.fillStyle = lg; ctx.fillRect(x0, 462, 560 * ln, 2); ctx.restore();
+    charText('诺贝尔化学奖', x0, 548, { size: 62, weight: 600, align: 'left', spacing: 8, p: prog(lt, L[0].s + .6, L[0].s + 1.7), alpha: out1 });
+    charText('蛋白质设计   ·   结构预测', x0, 616, { size: 32, weight: 400, align: 'left', spacing: 4, color: C.dim, p: prog(lt, L[0].s + 2.2, L[0].s + 3.6), alpha: out1 });
+  }
+  const p2 = prog(lt, L[1].s - .1, L[1].s + .9);
+  if (p2 > 0) {
+    const fade = 1 - prog(lt, D - .6, D + .4);
+    charText('AI,', x0, 470, { size: 110, weight: 600, fam: LATIN, align: 'left', p: p2, grad: [C.cyan, '#8ea8ff', C.violet], alpha: fade, glow: rgba(C.cyan, .5) });
+    charText('正在改写', x0, 580, { size: 68, weight: 600, align: 'left', spacing: 6, p: prog(lt, L[1].s + .3, L[1].s + 1.3), alpha: fade });
+    charText('科学研究的方式', x0, 672, { size: 68, weight: 600, align: 'left', spacing: 6, p: prog(lt, L[1].s + .8, L[1].s + 2.0), alpha: fade, grad: ['#ffffff', '#b9c6ff'] });
+  }
+};
+
+// ---------- 2. AI4S pipeline ----------
+const SEQ = 'MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQ';
+const STATIONS = [{ x: 400, label: '画出骨架', tool: 'RFdiffusion', col: C.blue, gem: '骨架', kind: 'backbone' },
+                  { x: 960, label: '写出序列', tool: 'ProteinMPNN', col: C.violet, gem: '序列', kind: 'sequence' },
+                  { x: 1520, label: '预测结构', tool: 'Boltz-2', col: C.cyan, gem: '结构', kind: 'structure' }];
+SCENES.pipeline = (lt, D, L) => {
+  // title
+  const tp = prog(lt, L[0].s - .5, L[0].s + 1.0), mv = E.inOut(prog(lt, L[1].s - .5, L[1].s + .6));
+  const ty = lerp(560, 132, mv), ts = lerp(132, 58, mv);
+  const wAI = textWidth('AI', ts, 700, LATIN), wRest = textWidth(' for Science', ts, 200, LATIN);
+  const tx = 960 - (wAI + wRest) / 2;
+  charText('AI', tx, ty, { size: ts, weight: 700, fam: LATIN, align: 'left', p: tp, grad: [C.cyan, '#8aa6ff', C.violet], glow: rgba(C.blue, .6) });
+  charText(' for Science', tx + wAI, ty, { size: ts, weight: 200, fam: LATIN, align: 'left', p: prog(lt, L[0].s, L[0].s + 1.4), stagger: .05 });
+  charText('AI4S  ·  人工智能驱动的科学研究', 960, lerp(640, 186, mv), { size: lerp(32, 22, mv), weight: 400, spacing: 6, color: C.dim, p: prog(lt, L[0].s + 1.2, L[0].s + 2.4) });
+
+  if (lt < L[1].s - .4) return;
+  const a1 = L[2].s, a2 = L[2].s + L[2].d * .33, a3 = L[2].s + L[2].d * .62;
+  const acts = [a1, a2, a3];
+  const railY = 500, rail = E.inOut(prog(lt, L[1].s, L[1].s + 1.4));
+  // Keep the two light paths outside the rotating tick marks, including entry overshoot.
+  for (let k = 0; k < 2; k++) {
+    const left = STATIONS[k], right = STATIONS[k + 1];
+    const x1 = left.x + 186, x2 = right.x - 186;
+    const length = (x2 - x1) * clamp(rail * 2 - k);
+    ctx.save();
+    const rg = ctx.createLinearGradient(x1, 0, x2, 0);
+    rg.addColorStop(0, rgba(left.col, .55)); rg.addColorStop(1, rgba(right.col, .55));
+    ctx.fillStyle = rg; ctx.fillRect(x1, railY - 1, length, 2);
+    const p = prog(lt, acts[k] + 1.4, acts[k + 1]);
+    if (p > 0 && p < 1) {
+      const x = lerp(x1, x2, E.inOut(p));
+      glow(x, railY, 42, '#a9c2ff', .75); glow(x, railY, 11, '#ffffff', 1);
+    }
+    ctx.restore();
+  }
+  // shelf
+  const shelfA = prog(lt, a1 + 1.5, a1 + 2.2);
+  if (shelfA > 0) {
+    ctx.save(); ctx.globalAlpha *= shelfA; const sg = ctx.createLinearGradient(220, 0, 1700, 0);
+    sg.addColorStop(0, 'rgba(150,170,255,0)'); sg.addColorStop(.5, 'rgba(150,170,255,.35)'); sg.addColorStop(1, 'rgba(150,170,255,0)');
+    ctx.fillStyle = sg; ctx.fillRect(220, 938, 1480, 1.5); ctx.restore();
+    charText('中间结果', 170, 870, { size: 24, weight: 500, align: 'left', color: C.dim, alpha: shelfA, spacing: 4 });
+  }
+
+  STATIONS.forEach((st, k) => {
+    const ap = E.outBack(prog(lt, L[1].s + .3 + k * .3, L[1].s + 1.1 + k * .3));
+    if (ap <= 0) return;
+    const x = st.x, y = railY, R = 150 * ap, act = acts[k];
+    const lit = prog(lt, act - .2, act + .5);
+    // disc
+    glow(x, y, R * 1.8, st.col, .12 + .25 * lit);
+    const dg = ctx.createRadialGradient(x, y - R * .4, R * .1, x, y, R);
+    dg.addColorStop(0, rgba(lighten(st.col, .2), .16 + .1 * lit)); dg.addColorStop(1, 'rgba(10,18,60,.55)');
+    ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fillStyle = dg; ctx.fill();
+    ctx.lineWidth = 1.6; ctx.strokeStyle = rgba(lighten(st.col, .4), .35 + .5 * lit); ctx.stroke();
+    // rotating tick ring
+    ctx.save(); ctx.translate(x, y); ctx.rotate(lt * .25 * (k % 2 ? -1 : 1));
+    for (let i = 0; i < 60; i++) { const a = i / 60 * TAU; const l = i % 5 ? 4 : 9; ctx.strokeStyle = rgba(st.col, .25 + .45 * lit); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * (R + 10), Math.sin(a) * (R + 10)); ctx.lineTo(Math.cos(a) * (R + 10 + l), Math.sin(a) * (R + 10 + l)); ctx.stroke(); }
+    ctx.restore();
+    // progress arc while working
+    const work = prog(lt, act, act + 1.7);
+    if (work > 0) { ctx.save(); ctx.strokeStyle = lighten(st.col, .3); ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.shadowColor = st.col; ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(x, y, R + 2, -Math.PI / 2, -Math.PI / 2 + TAU * E.inOut(work)); ctx.stroke(); ctx.restore(); }
+    // contents
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, Math.max(1, R - 4), 0, TAU); ctx.clip();
+    if (k === 0) stationBackbone(x, y, lt, act);
+    if (k === 1) stationSequence(x, y, lt, act);
+    if (k === 2) stationFold(x, y, lt, act);
+    ctx.restore();
+    // labels
+    charText(`0${k + 1}`, x, y + 205, { size: 20, weight: 600, fam: LATIN, color: rgba(lighten(st.col, .3), .9), spacing: 4, p: ap });
+    charText(st.label, x, y + 250, { size: 36, weight: 600, spacing: 4, p: ap, alpha: .55 + .45 * lit });
+    charText(st.tool, x, y + 286, { size: 19, weight: 400, fam: MONO, color: C.dim, p: ap, alpha: .5 + .5 * lit });
+    // Materialise each result on its shelf without crossing the station labels.
+    const gp = prog(lt, act + 1.6, act + 2.4);
+    if (gp > 0) drawArtifact(st.kind, x, 850, 38 * E.outBack(gp), { ring: st.col, alpha: E.out(gp), label: st.gem, labelSize: 20 });
+  });
+};
+function stationBackbone(x, y, lt, act) {
+  // RFdiffusion: backbone atoms denoise out of a random cloud
+  const den = E.inOut(prog(lt, act - .1, act + 1.6));
+  // The projection ends at y + 94. The status baseline stays at y + 118.
+  Mol.backbone({ cx: x, cy: y - 28, size: 244, yaw: .6 + lt * .3, pitch: -.35, sigma: lerp(13, 0, den), bonds: prog(lt, act + 1.0, act + 1.7) });
+  charText(`去噪步 t = ${Math.round(1000 * (1 - den))}`, x, y + 118, { size: 16, fam: MONO, color: rgba(C.cyan, .95), spacing: 1 });
+}
+function stationSequence(x, y, lt, act) {
+  // ProteinMPNN: an amino acid is written onto every backbone position
+  const project = Mol.cartoon({ cx: x, cy: y - 26, size: 238, yaw: .6 + lt * .3, pitch: -.35, alpha: .32 });
+  if (!project) return;
+  const n = Mol.count;
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 12px ${MONO}`;
+  for (let i = 0; i < n; i++) {
+    const at = act - .1 + i / n * 1.4, a = prog(lt, at, at + .15); if (a <= 0) continue;
+    const settled = lt > at + .35, ch = settled ? TOP7_SEQ[i] : 'ACDEFGHIKLMNPQRSTVWY'[Math.floor(rng(i * 13 + Math.floor(lt * 20))() * 20)];
+    const p = project(Mol.residueCA[i]);
+    ctx.globalAlpha = a; ctx.fillStyle = settled ? residueColor(ch) : 'rgba(255,255,255,.7)'; ctx.fillText(ch, p[0], p[1]);
+  }
+  ctx.restore();
+  const strip = prog(lt, act + 1.5, act + 2.2);
+  if (strip > 0) {
+    const text = TOP7_SEQ.slice(0, 18) + '…';
+    charText(text, x, y + 111, { size: 14, weight: 600, fam: MONO, spacing: .5, rise: 0, p: strip, color: '#d9ccff' });
+  }
+}
+function stationFold(x, y, lt, act) {
+  const show = prog(lt, act - 1.2, act - .4); if (show <= 0) return;
+  const morph = E.inOut(prog(lt, act, act + 2.4));
+  Mol.morph({ cx: x, cy: y, size: 300, yaw: lerp(0, .7 + (lt - act) * .3, morph), pitch: lerp(0, -.35, morph), morph, alpha: show, fit: lerp(1.5, 1, morph) });
+}
+
+// ---------- 3. The pain ----------
+const MEMBERS = [{ n: '甲', x: 400, y: 270, c: C.blue }, { n: '乙', x: 290, y: 540, c: C.violet }, { n: '丙', x: 420, y: 810, c: C.cyan },
+                 { n: '丁', x: 1520, y: 270, c: C.violet }, { n: '戊', x: 1630, y: 540, c: C.blue }, { n: '己', x: 1500, y: 810, c: C.cyan }];
+function drawServer(x, y, lt, busy, heat, alpha) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha;
+  const w = 210, h = 300; const hc = heat < .5 ? mixHex(C.green, C.amber, heat * 2) : mixHex(C.amber, C.red, (heat - .5) * 2);
+  glow(x, y, 300, hc, .1 + .25 * heat);
+  glassPanel(x - w / 2, y - h / 2, w, h, 18, { edge: lighten(hc, .4) });
+  for (let i = 0; i < 6; i++) {
+    const sy = y - h / 2 + 31 + i * 42;
+    roundRect(x - w / 2 + 18, sy, w - 36, 28, 6); ctx.fillStyle = 'rgba(10,18,50,.6)'; ctx.fill(); ctx.strokeStyle = 'rgba(160,180,255,.18)'; ctx.lineWidth = 1; ctx.stroke();
+    for (let j = 0; j < 4; j++) {
+      const on = busy > 0 ? (Math.sin(lt * 23 + i * 3.1 + j * 1.7) > .1 - busy) : j === 0;
+      const ledX = x + w / 2 - 18 - 14 - (3 - j) * 16;
+      ctx.fillStyle = on ? hc : 'rgba(120,140,200,.25)'; ctx.beginPath(); ctx.arc(ledX, sy + 14, 3.2, 0, TAU); ctx.fill();
+      if (on) glow(ledX, sy + 14, 12, hc, .6);
+    }
+    ctx.fillStyle = 'rgba(160,180,255,.25)'; ctx.fillRect(x - w / 2 + 30, sy + 12, 40, 3);
+  }
+  // heat bar
+  roundRect(x + w / 2 + 18, y - h / 2, 10, h, 5); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
+  const hb = h * clamp(heat); const hg = ctx.createLinearGradient(0, y + h / 2, 0, y - h / 2);
+  hg.addColorStop(0, C.green); hg.addColorStop(.5, C.amber); hg.addColorStop(1, C.red);
+  roundRect(x + w / 2 + 18, y + h / 2 - hb, 10, hb, 5); ctx.fillStyle = hg; ctx.fill();
+  ctx.restore();
+  charText('GPU 服务器', x, y + h / 2 + 44, { size: 22, weight: 500, color: C.dim, alpha, spacing: 3 });
+}
+SCENES.pain = (lt, D, L) => {
+  // phase 1: one GPU job takes hours
+  const p1 = prog(lt, 0, .8) * (1 - E.inOut(prog(lt, L[1].s - .5, L[1].s + .3)));
+  if (p1 > 0) {
+    const x = 960, y = 470;
+    ctx.save(); ctx.globalAlpha *= p1;
+    glow(x, y, 360, C.violet, .25);
+    // clock ring
+    const ringR = 210, sweep = (lt * .9) % 1;
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(160,180,255,.18)'; ctx.beginPath(); ctx.arc(x, y, ringR, 0, TAU); ctx.stroke();
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; ctx.strokeStyle = 'rgba(190,205,255,.5)'; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * (ringR - 14), y + Math.sin(a) * (ringR - 14)); ctx.lineTo(x + Math.cos(a) * (ringR - 4), y + Math.sin(a) * (ringR - 4)); ctx.stroke(); }
+    ctx.lineWidth = 5; ctx.lineCap = 'round'; const ag = ctx.createConicGradient(-Math.PI / 2, x, y); ag.addColorStop(0, rgba(C.violet, .1)); ag.addColorStop(1, C.amber);
+    ctx.strokeStyle = ag; ctx.beginPath(); ctx.arc(x, y, ringR, -Math.PI / 2, -Math.PI / 2 + TAU * sweep); ctx.stroke();
+    const hx = x + Math.cos(-Math.PI / 2 + TAU * sweep) * ringR, hy = y + Math.sin(-Math.PI / 2 + TAU * sweep) * ringR; glow(hx, hy, 40, C.amber, .9);
+    // chip
+    const s = 150; roundRect(x - s / 2, y - s / 2, s, s, 20);
+    const cg = ctx.createLinearGradient(x - s / 2, y - s / 2, x + s / 2, y + s / 2); cg.addColorStop(0, '#2b3a8a'); cg.addColorStop(1, '#141c4d');
+    ctx.fillStyle = cg; ctx.fill(); ctx.strokeStyle = 'rgba(180,200,255,.6)'; ctx.lineWidth = 1.5; ctx.stroke();
+    for (let i = 0; i < 7; i++) { const o = -s / 2 + 18 + i * 19; ctx.fillStyle = 'rgba(180,200,255,.55)';
+      ctx.fillRect(x + o, y - s / 2 - 12, 5, 10); ctx.fillRect(x + o, y + s / 2 + 2, 5, 10); ctx.fillRect(x - s / 2 - 12, y + o, 10, 5); ctx.fillRect(x + s / 2 + 2, y + o, 10, 5); }
+    const die = ctx.createRadialGradient(x, y, 5, x, y, 50); die.addColorStop(0, '#ffd9a0'); die.addColorStop(.5, C.amber); die.addColorStop(1, '#a8541c');
+    roundRect(x - 42, y - 42, 84, 84, 10); ctx.fillStyle = die; ctx.save(); ctx.globalAlpha *= .75 + .25 * Math.sin(lt * 6); ctx.fill(); ctx.restore();
+    setFont(26, 700, LATIN); ctx.fillStyle = '#2a1206'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('GPU', x, y + 1);
+    ctx.restore();
+    const secs = Math.floor(lt * 3300 + 1200), hh = String(Math.floor(secs / 3600)).padStart(2, '0'), mm = String(Math.floor(secs / 60) % 60).padStart(2, '0'), ss = String(secs % 60).padStart(2, '0');
+    charText('已运行', 960, 768, { size: 22, color: C.dim, alpha: p1, spacing: 6 });
+    charText(`${hh}:${mm}:${ss}`, 960, 826, { size: 52, weight: 500, fam: MONO, alpha: p1, color: '#ffd9a0', glow: rgba(C.amber, .6) });
+  }
+  // phase 2-4: shared server
+  const sv = prog(lt, L[1].s - .4, L[1].s + .5) * (1 - E.inOut(prog(lt, L[4].s - .6, L[4].s + .3)));
+  if (sv > 0) {
+    const sx = 960, sy = 480;
+    // Allow space for a returning 30 px result and the load bar on the right.
+    const port = m => [sx + (m.x < sx ? -145 : 173), sy + (m.y - sy) * .3];
+    // request order and timing
+    const order = [0, 3, 1, 4, 2, 5];
+    const req = order.map((m, k) => L[2].s + .1 + k * .55);
+    let computes = 0; req.forEach(r => { if (lt > r + .4) computes++; });
+    const redo = L[3].s + 1.0, crack = prog(lt, redo, redo + .7);
+    const busy = Math.max(...req.map(r => prog(lt, r + .3, r + .4) * (1 - prog(lt, r + .9, r + 1.1))), prog(lt, redo + .6, redo + .8) * 1.4);
+    const heat = clamp(.12 + computes * .1 + prog(lt, redo + .6, redo + 2.2) * .35);
+    MEMBERS.forEach((m, k) => {
+      const ap = E.out(prog(lt, L[1].s + k * .12, L[1].s + .7 + k * .12)) * sv;
+      drawLink([m.x + (m.x < sx ? 50 : -50), m.y], port(m), { alpha: ap * .8, color: '#8fa6ff', dash: [4, 7], width: 1.4 });
+      drawPerson(m.x, m.y, 1, m.c, ap, '成员' + m.n);
+    });
+    drawServer(sx, sy, lt, busy, heat, sv);
+    order.forEach((m, k) => {
+      const M = MEMBERS[m], r = req[k];
+      const a = [M.x + (M.x < sx ? 50 : -50), M.y], b = port(M);
+      const up = prog(lt, r, r + .4); if (up > 0 && up < 1) { const p = curvePoint(a, b, E.inOut(up)); glow(p[0], p[1], 30, M.c, .9); glow(p[0], p[1], 8, '#fff', 1); }
+      const back = prog(lt, r + .9, r + 1.4);
+      if (back > 0) {
+        const gx = M.x + (M.x < sx ? 110 : -110), gy = M.y - 6;
+        const p = back < 1 ? curvePoint(b, [gx, gy], E.inOut(back)) : [gx, gy];
+        const dissolve = crack;
+        drawArtifact('backbone', p[0], p[1], 30 * E.out(clamp(back * 3)) * (1 - dissolve * .6), { ring: C.blue, alpha: sv * (1 - E.in(dissolve)), glow: .8, phase: TNOW * .06 });
+        if (dissolve > 0 && dissolve < 1) {
+          ctx.save(); ctx.globalAlpha *= sv * (1 - dissolve); ctx.strokeStyle = C.red; ctx.lineWidth = 3; ctx.shadowColor = C.red; ctx.shadowBlur = 14;
+          ctx.beginPath(); ctx.moveTo(p[0] - 20, p[1] - 20); ctx.lineTo(p[0] + 20, p[1] + 20); ctx.moveTo(p[0] + 20, p[1] - 20); ctx.lineTo(p[0] - 20, p[1] + 20); ctx.stroke(); ctx.restore();
+          glow(p[0], p[1], 70, C.red, .5 * (1 - dissolve));
+        }
+      }
+    });
+    const dup = Math.max(0, computes - 1);
+    if (dup > 0) pill(960, 108, `重复计算  ×${computes}`, C.amber, { alpha: sv * (1 - prog(lt, redo - .2, redo + .3)), scale: E.outBack(prog(lt, req[1] + .4, req[1] + .9)) });
+    // parameter slider
+    const sl = E.out(prog(lt, L[3].s - .1, L[3].s + .5)) * sv;
+    if (sl > 0) {
+      const y0 = 200; glassPanel(760, y0 - 38, 400, 76, 38, { alpha: sl });
+      charText('采样温度', 830, y0 + 9, { size: 22, weight: 500, alpha: sl, color: C.dim });
+      ctx.save(); ctx.globalAlpha *= sl; ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(900, y0 - 2, 200, 4);
+      const kx = lerp(930, 1060, E.inOut(prog(lt, L[3].s + .3, L[3].s + .9))); ctx.fillStyle = rgba(C.amber, .9); ctx.fillRect(900, y0 - 2, kx - 900, 4);
+      glow(kx, y0, 26, C.amber, .8); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(kx, y0, 9, 0, TAU); ctx.fill(); ctx.restore();
+    }
+    const again = E.outBack(prog(lt, redo + .5, redo + 1.0));
+    if (again > 0) pill(960, 780, '全部重来', C.red, { alpha: sv, scale: again, size: 28 });
+  }
+  // phase 5: a file nobody can explain
+  const shatterAt = L[4].s + L[4].d + .05;
+  const fp = E.out(prog(lt, L[4].s - .2, L[4].s + .7)) * (1 - E.inOut(prog(lt, shatterAt - .12, shatterAt + .2)));
+  if (fp > 0) {
+    const cx = 960, cy = 540, w = 640, h = 170;
+    const nodes = [['参数', 520, 300], ['模型', 1400, 300], ['输入', 520, 780], ['版本', 1400, 780]];
+    nodes.forEach(([name, nx, ny], k) => {
+      const snap = prog(lt, L[4].s + .9 + k * .5, L[4].s + 1.2 + k * .5);
+      const a = [cx + (nx < cx ? -w / 2 : w / 2), cy + (ny < cy ? -40 : 40)], b = [nx + (nx < cx ? 70 : -70), ny];
+      const flick = .6 + .4 * Math.sin(lt * 37 + k * 9);
+      if (snap < 1) drawLink(a, b, { alpha: fp * flick * (1 - snap), color: C.cyan, width: 2, dash: [10, 8] });
+      else {
+        const fall = prog(lt, L[4].s + 1.2 + k * .5, L[4].s + 2.4 + k * .5);
+        const m = curvePoint(a, b, .5);
+        ctx.save(); ctx.globalAlpha *= fp * (1 - fall) * .7; ctx.strokeStyle = C.red; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+        ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(m[0] - 20, m[1] + fall * 140); ctx.moveTo(...b); ctx.lineTo(m[0] + 20, m[1] + fall * 140); ctx.stroke(); ctx.restore();
+      }
+      const known = snap < .5;
+      glassPanel(nx - 70, ny - 36, 140, 72, 36, { alpha: fp, edge: known ? C.cyan : C.red });
+      charText(known ? name : '?', nx, ny + 12, { size: known ? 28 : 40, weight: 600, alpha: fp, color: known ? C.text : C.red, glow: known ? null : rgba(C.red, .6) });
+    });
+    glassPanel(cx - w / 2, cy - h / 2, w, h, 22, { alpha: fp, fillTop: .18 });
+    ctx.save(); ctx.globalAlpha *= fp; const ix = cx - w / 2 + 50, iy = cy - 44;
+    ctx.fillStyle = 'rgba(200,215,255,.85)'; ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ix + 44, iy); ctx.lineTo(ix + 66, iy + 22); ctx.lineTo(ix + 66, iy + 88); ctx.lineTo(ix, iy + 88); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(40,60,140,.9)'; ctx.fillRect(ix + 10, iy + 40, 46, 5); ctx.fillRect(ix + 10, iy + 54, 36, 5); ctx.fillRect(ix + 10, iy + 68, 42, 5); ctx.restore();
+    charText('final_v3_真的最终版.pdb', cx - w / 2 + 145, cy + 4, { size: 34, weight: 600, fam: MONO, align: 'left', alpha: fp });
+    charText('最后修改：4 个月前   ·   作者：未知', cx - w / 2 + 145, cy + 48, { size: 20, align: 'left', alpha: fp * .8, color: C.dim });
+  }
+  if (lt >= shatterAt) {
+    const tau = lt - shatterAt;
+    glow(960, 540, 500 * (1 - Math.exp(-tau * 4)), '#c9b8ff', .5 * Math.exp(-tau * 3));
+    drawParticles(PARTS.map(p => scatterPos(p, tau)), E.out(prog(tau, 0, .18)));
+  }
+};
+function drawParticles(points, alpha, sizeMul = 1) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  points.forEach((pt, i) => { const p = PARTS[i]; ctx.fillStyle = rgba(p.c, .85 * alpha); ctx.beginPath(); ctx.arc(pt[0], pt[1], p.size * sizeMul, 0, TAU); ctx.fill(); });
+  ctx.restore();
+}
+
+// ---------- 4. Reveal ----------
+SCENES.reveal = (lt, D, L, T) => {
+  const tauEnd = TL.scenes.find(s => s.id === 'pain');
+  const painLines = tauEnd.lines, shatterAt = painLines[4].s + painLines[4].d + .05;
+  const tau0 = tauEnd.duration - shatterAt;
+  const targets = logoTargets();
+  const conv = E.inOut(prog(lt, .2, 2.5)), solid = prog(lt, 2.2, 2.9);
+  if (solid < 1) {
+    const pts = PARTS.map((p, i) => {
+      const s = scatterPos(p, tau0 + lt); const tg = targets[i];
+      const ang = 1.05 * conv, dx = s[0] - 960, dy = s[1] - 540;
+      const sw = [960 + dx * Math.cos(ang) - dy * Math.sin(ang), 540 + dx * Math.sin(ang) + dy * Math.cos(ang)];
+      return [lerp(sw[0], tg[0], conv), lerp(sw[1], tg[1], conv)];
+    });
+    drawParticles(pts, 1 - solid, lerp(1, .9, conv));
+  }
+  const flash = prog(lt, 2.3, 2.5) * (1 - prog(lt, 2.5, 3.4));
+  glow(960, 480, 700, '#cdbbff', .45 * flash);
+  // shockwave
+  const sw = prog(lt, 2.4, 4.2);
+  if (sw > 0 && sw < 1) { ctx.save(); ctx.strokeStyle = rgba(C.cyan, .6 * (1 - sw)); ctx.lineWidth = 3 * (1 - sw) + .5; ctx.beginPath(); ctx.arc(960, 470, 80 + 1100 * E.out(sw), 0, TAU); ctx.stroke();
+    ctx.strokeStyle = rgba(C.violet, .4 * (1 - sw)); ctx.beginPath(); ctx.arc(960, 470, 40 + 800 * E.out(sw), 0, TAU); ctx.stroke(); ctx.restore(); }
+  if (solid > 0) {
+    heroWord('溯研', 960, 545, 200, 40, solid, prog(lt, 3.0, 4.4));
+  }
+  drawEmblem(960, 245, 62, prog(lt, 2.6, 4.0));
+  charText('AI4S 科学产物工作台', 960, 625, { size: 30, weight: 400, spacing: 14, color: C.dim, p: prog(lt, 3.2, 4.4) });
+  const w = 320, h = 190, pitch = 370, rowY = 792;
+  PILLARS.forEach((pl, k) => {
+    const at = L[1].s + L[1].d * pl.f - .3, ap = E.out(prog(lt, at, at + .7)); if (ap <= 0) return;
+    const cx = 960 + (k - 1) * pitch, cy = rowY + (1 - ap) * 46;
+    // Illuminate only the gutter after the destination card has landed.
+    if (k > 0 && ap >= 1) {
+      const x1 = cx - pitch + w / 2 + 5, x2 = cx - w / 2 - 5;
+      const u = E.inOut(prog(lt, at + .7, at + 1.12));
+      const rg = ctx.createLinearGradient(x1, 0, x2, 0);
+      rg.addColorStop(0, rgba(PILLARS[k - 1].col, .85)); rg.addColorStop(1, rgba(pl.col, .85));
+      ctx.save(); ctx.fillStyle = rg; ctx.fillRect(x1, rowY - 1, (x2 - x1) * u, 2);
+      if (u > 0 && u < 1) glow(lerp(x1, x2, u), rowY, 10, '#fff', Math.sin(Math.PI * u));
+      ctx.restore();
+    }
+    ctx.save(); ctx.globalAlpha *= ap; ctx.translate(cx, cy); ctx.scale(lerp(.92, 1, ap), lerp(.92, 1, ap)); ctx.translate(-cx, -cy);
+    glow(cx, cy - 20, 220, pl.col, .16);
+    glassPanel(cx - w / 2, cy - h / 2, w, h, 24, { edge: lighten(pl.col, .3), edge2: pl.col, fillTop: .16 });
+    // light running once around the border
+    const tr = prog(lt, at + .1, at + 1.2);
+    if (tr > 0 && tr < 1) { const per = 2 * (w + h); ctx.save(); roundRect(cx - w / 2, cy - h / 2, w, h, 24); ctx.setLineDash([140, per]); ctx.lineDashOffset = -per * tr;
+      ctx.strokeStyle = lighten(pl.col, .5); ctx.lineWidth = 2.5; ctx.shadowColor = pl.col; ctx.shadowBlur = 16; ctx.stroke(); ctx.restore(); }
+    pillarIcon(k, cx, cy - 39, lt - at, pl.col);
+    charText(pl.label, cx, cy + 46, { size: 32, weight: 600, spacing: 4, color: lighten(pl.col, .65) });
+    charText(pl.sub, cx, cy + 76, { size: 18, color: C.dim, spacing: 2 });
+    ctx.restore();
+  });
+};
+const PILLARS = [{ label: '可判断', sub: '身份由来历决定', col: C.blue, f: .5 },
+                 { label: '可复用', sub: '符合条件再沿用', col: C.amber, f: .68 },
+                 { label: '可追溯', sub: '每份结果都有族谱', col: C.cyan, f: .85 }];
+function pillarIcon(k, x, y, t, col) {
+  if (k === 0) {
+    fingerprint(x, y, 40, 4, clamp(t / 1.0), col);
+    const sy = y - 40 + ((t * .7) % 1) * 80;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(x - 60, 0, x + 60, 0);
+    g.addColorStop(0, rgba(C.cyan, 0)); g.addColorStop(.5, rgba(C.cyan, .9)); g.addColorStop(1, rgba(C.cyan, 0));
+    ctx.fillStyle = g; ctx.fillRect(x - 60, sy - 1, 120, 2); ctx.restore();
+    const ok = E.outBack(prog(t, 1.0, 1.4));
+    if (ok > 0) { ctx.save(); ctx.translate(x + 49, y + 25); ctx.scale(ok, ok); ctx.fillStyle = C.green; ctx.shadowColor = C.green; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = '#06301f'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-1, 5); ctx.lineTo(6, -5); ctx.stroke(); ctx.restore(); }
+  } else if (k === 1) {
+    const a = [x - 62, y], b = [x + 62, y];
+    drawLink([a[0] + 26, a[1]], [b[0] - 26, b[1]], { grow: E.inOut(clamp(t / .6)), color: C.amber, width: 2.2, bend: .5 });
+    drawArtifact('backbone', a[0], a[1], 26, { ring: C.blue, glow: .6 });
+    const u = ((t - .6) * .6) % 1;
+    if (t > .6) { const p = curvePoint([a[0] + 26, a[1]], [b[0] - 26, b[1]], E.inOut(u)); glow(p[0], p[1], 22, C.amber, .9); glow(p[0], p[1], 6, '#ffffff', 1); }
+    const arrive = t > .6 ? ((t - .6) * .6) % 1 : 0;
+    drawArtifact('backbone', b[0], b[1], 26, { ring: C.amber, glow: .6 + (arrive > .85 ? 1 : 0) * .8, alpha: clamp(t / .4) });
+    if (arrive > .85) glow(b[0], b[1], 60 * (arrive - .85) / .15 + 20, C.amber, .5);
+  } else {
+    const N = { A: [x - 64, y + 20], B: [x - 20, y - 12], C2: [x - 20, y + 38], D: [x + 24, y - 30], E2: [x + 24, y + 4], F: [x + 66, y - 12] };
+    const edges = [['A', 'B'], ['A', 'C2'], ['B', 'D'], ['B', 'E2'], ['E2', 'F']], path = ['F', 'E2', 'B', 'A'];
+    edges.forEach(([u, v], i) => drawLink(N[u], N[v], { grow: E.inOut(clamp(t / .5 - i * .25)), color: '#9fdcff', width: 1.8, bend: .5 }));
+    const cyc = (Math.max(0, t - .9) / 1.6) % 1, seg = cyc * (path.length - 1), si = Math.min(path.length - 2, Math.floor(seg));
+    Object.entries(N).forEach(([id, p]) => {
+      const hit = t > .9 && path.indexOf(id) >= 0 && path.indexOf(id) <= si + 1 ? 1 : 0;
+      glow(p[0], p[1], 20 + hit * 14, hit ? C.cyan : '#7f9cff', .5 + hit * .4);
+      ctx.fillStyle = hit ? '#ffffff' : '#bcd0ff'; ctx.beginPath(); ctx.arc(p[0], p[1], id === 'A' ? 7 : 5, 0, TAU); ctx.fill();
+    });
+    if (t > .9) { const A = N[path[si]], B = N[path[si + 1]], f = seg - si; glow(lerp(A[0], B[0], f), lerp(A[1], B[1], f), 26, C.cyan, .95); }
+  }
+}
+
+// ---------- 5. Identity ----------
+const INGREDIENTS = [['输入', 'seq-A', C.cyan], ['模型', 'fold-v1', C.blue], ['参数', 'seed 42', C.violet], ['数据库', 'db-2025', C.amber]];
+function fingerprint(x, y, R, seed, p, col) {
+  const r = rng(seed);
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    const rad = R * (.25 + i * .1), segs = 2 + Math.floor(r() * 3);
+    for (let s = 0; s < segs; s++) {
+      const a0 = r() * TAU, len = (.4 + r() * 1.4) * E.inOut(clamp(p * 1.6 - i * .08));
+      ctx.strokeStyle = rgba(i % 3 === 0 ? C.cyan : col, .85); ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(x, y, rad, a0, a0 + len); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function hashText(str, x, y, size, settleAt, lt, o = {}) {
+  const hex = '0123456789abcdef';
+  const shown = [...str].map((c, j) => lt >= settleAt + j * (o.step ?? .1) ? c : hex[Math.floor(rng(Math.floor(lt * 24) * 31 + j)() * 16)]).join('');
+  charText(shown, x, y, { size, weight: 600, fam: MONO, spacing: o.spacing ?? 6, color: o.color || C.text, glow: o.glow, alpha: o.alpha ?? 1, align: o.align });
+}
+SCENES.identity = (lt, D, L) => {
+  const merge = 4.6;
+  const R = 330 * (1 - E.inOut(prog(lt, 1.4, merge)));
+  const cardMove = E.inOut(prog(lt, L[1].s - 1.0, L[1].s));
+  const cx = 960, cy = lerp(500, 250, cardMove);
+  if (lt < merge + .2) {
+    INGREDIENTS.forEach(([name, val, col], k) => {
+      const ap = E.out(prog(lt, .2 + k * .25, .9 + k * .25));
+      const ang = k * TAU / 4 - Math.PI / 4 + lt * 1.0 + (1 - R / 330) * 3;
+      for (let j = 14; j >= 0; j--) {
+        const tt = lt - j * .035, Rj = 330 * (1 - E.inOut(prog(tt, 1.4, merge))), aj = k * TAU / 4 - Math.PI / 4 + tt * 1.0 + (1 - Rj / 330) * 3;
+        if (j > 0) glow(cx + Math.cos(aj) * Rj, 500 + Math.sin(aj) * Rj * .62, 16 * (1 - j / 15), col, .5 * ap * (1 - j / 15));
+      }
+      const x = cx + Math.cos(ang) * R, y = 500 + Math.sin(ang) * R * .62;
+      glow(x, y, 80, col, .45 * ap);
+      const og = ctx.createRadialGradient(x - 10, y - 12, 4, x, y, 34); og.addColorStop(0, '#ffffff'); og.addColorStop(.4, lighten(col, .3)); og.addColorStop(1, darken(col, .3));
+      ctx.save(); ctx.globalAlpha *= ap; ctx.fillStyle = og; ctx.beginPath(); ctx.arc(x, y, 30, 0, TAU); ctx.fill(); ctx.restore();
+      const la = ap * clamp((R - 90) / 120);
+      charText(name, x, y + 70, { size: 28, weight: 600, alpha: la });
+      charText(val, x, y + 100, { size: 18, fam: MONO, color: C.dim, alpha: la });
+    });
+  }
+  const flash = prog(lt, merge - .15, merge) * (1 - prog(lt, merge, merge + .8));
+  glow(960, 500, 600, '#ffffff', .5 * flash);
+  const cp = E.outBack(prog(lt, merge, merge + .7));
+  if (cp > .002) {
+    const s = lerp(.7, 1, cp) * lerp(1, .6, cardMove), w = 640, h = 330;
+    ctx.save(); ctx.globalAlpha *= clamp(cp * 1.5); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-960, -500);
+    glow(960, 500, 420, C.violet, .2);
+    glassPanel(960 - w / 2, 500 - h / 2, w, h, 26, { fillTop: .2, alpha: clamp(cp) });
+    charText('身份  ·  IDENTITY', 960 - w / 2 + 44, 500 - h / 2 + 58, { size: 20, weight: 600, spacing: 6, color: C.dim, align: 'left' });
+    fingerprint(960 - 170, 515, 110, 4, prog(lt, merge + .2, merge + 1.6), C.violet);
+    hashText('ad334e8f', 960 - 52, 522, 52, merge + .5, lt, { align: 'left', glow: rgba(C.blue, .7) });
+    INGREDIENTS.forEach(([name, , col], k) => {
+      const x = 960 - 40 + k * 82; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + 6, 576, 6, 0, TAU); ctx.fill();
+      charText(name, x + 18, 583, { size: 17, color: C.dim, align: 'left' });
+    });
+    ctx.restore();
+  }
+  // comparisons
+  if (lt > L[1].s - .5) {
+    const groups = [{ x: 560, at: L[1].s - .2, files: [['backbone.pdb', 'ad334e8f'], ['backbone.pdb', '7f1c09b2']], sym: '≠', col: C.red, cap: '同名，来历不同' },
+                    { x: 1360, at: L[1].s + 1.3, files: [['run_042.pdb', 'ad334e8f'], ['B1_shared.pdb', 'ad334e8f']], sym: '=', col: C.cyan, cap: '换了名字，来历相同' }];
+    groups.forEach(g => {
+      const ap = E.out(prog(lt, g.at, g.at + .6)); if (ap <= 0) return;
+      g.files.forEach(([name, hash], k) => {
+        const y = 530 + k * 210, x = g.x;
+        glassPanel(x - 190, y - 50 + (1 - ap) * 30, 380, 100, 18, { alpha: ap });
+        ctx.save(); ctx.globalAlpha *= ap; ctx.fillStyle = 'rgba(200,215,255,.8)'; const ix = x - 160, iy = y - 30;
+        ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ix + 28, iy); ctx.lineTo(ix + 42, iy + 14); ctx.lineTo(ix + 42, iy + 58); ctx.lineTo(ix, iy + 58); ctx.closePath(); ctx.fill(); ctx.restore();
+        charText(name, x - 100, y - 4, { size: 26, weight: 600, fam: MONO, align: 'left', alpha: ap });
+        hashText(hash, x - 100, y + 32, 20, g.at + .6, lt, { align: 'left', alpha: ap, spacing: 3, step: .05, color: hash === 'ad334e8f' ? C.cyan : '#ff9fb0' });
+      });
+      const sp = E.outBack(prog(lt, g.at + 1.0, g.at + 1.5));
+      if (sp > 0) {
+        glow(g.x, 635, 110, g.col, .5 * clamp(sp));
+        ctx.save(); ctx.translate(g.x, 635); ctx.scale(sp, sp); ctx.strokeStyle = g.col; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.shadowColor = g.col; ctx.shadowBlur = 20;
+        ctx.beginPath(); ctx.moveTo(-30, -12); ctx.lineTo(30, -12); ctx.moveTo(-30, 12); ctx.lineTo(30, 12);
+        if (g.sym === '≠') { ctx.moveTo(14, -32); ctx.lineTo(-14, 32); }
+        ctx.stroke(); ctx.restore();
+        charText(g.cap, g.x, 860, { size: 26, weight: 500, color: lighten(g.col, .4), p: prog(lt, g.at + 1.2, g.at + 2.0), spacing: 3 });
+      }
+    });
+  }
+};
+
+// ---------- 6. Reuse ----------
+SCENES.reuse = (lt, D, L) => {
+  const aOut = 1 - E.inOut(prog(lt, L[1].s - 1.6, L[1].s - .9));
+  if (aOut > 0) reusePhaseA(lt, L, aOut);
+  const bIn = E.inOut(prog(lt, L[1].s - 1.0, L[1].s - .2));
+  if (bIn > 0) reusePhaseB(lt, L, bIn);
+};
+const LIB = []; { const r = rng(42), hex = '0123456789abcdef';
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 5; col++) { let h = ''; for (let i = 0; i < 4; i++) h += hex[Math.floor(r() * 16)];
+    const match = row === 1 && col === 2, kind = match ? 'backbone' : ['backbone', 'structure', 'sequence'][Math.floor(r() * 3)];
+    LIB.push({ x: 1130 + col * 130, y: 330 + row * 135, c: KIND_COLOR[kind], kind, h, match }); } }
+function reusePhaseA(lt, L, A) {
+  ctx.save(); ctx.globalAlpha *= A;
+  const px = 330, py = 520;
+  const pa = E.out(prog(lt, .1, .7));
+  drawPerson(px, py, 1.25, C.violet, pa, '成员乙');
+  glassPanel(px - 150, py + 120, 300, 104, 18, { alpha: pa });
+  charText('需要：骨架', px, py + 162, { size: 26, weight: 600, alpha: pa });
+  charText('条件 ad33…', px, py + 198, { size: 19, fam: MONO, color: C.dim, alpha: pa });
+  charText('团队共享库', 1390, 230, { size: 28, weight: 600, spacing: 6, p: prog(lt, .2, 1.0), color: C.dim });
+  const scanX = lerp(1040, 1760, E.inOut(prog(lt, 1.7, 3.1)));
+  const matched = prog(lt, 3.0, 3.3);
+  LIB.forEach((g, i) => {
+    const ap = E.outBack(prog(lt, .2 + i * .03, .7 + i * .03));
+    const near = Math.max(0, 1 - Math.abs(scanX - g.x) / 70) * (lt > 1.7 && lt < 3.2 ? 1 : 0);
+    const col = g.match && matched > 0 ? mixHex(g.c, C.amber, matched) : g.c;
+    drawArtifact(g.kind, g.x, g.y, 38 * ap, { ring: col, alpha: clamp(ap) * (g.match ? 1 : lerp(.85, .4, matched)), glow: .35 + near * .9 + (g.match ? matched * 1.4 : 0) });
+    charText(g.match ? 'ad33' : g.h, g.x, g.y + 64, { size: 15, fam: MONO, color: g.match && matched > 0 ? C.amber : C.faint, alpha: clamp(ap) });
+  });
+  // request beam
+  const rb = prog(lt, 1.0, 1.7);
+  if (rb > 0) drawLink([px + 70, py - 20], [1050, 500], { grow: E.inOut(rb), alpha: 1 - prog(lt, 2.8, 3.3), color: C.violet, width: 2, bend: .45 });
+  if (lt > 1.7 && lt < 3.25) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const sg = ctx.createLinearGradient(scanX - 60, 0, scanX + 60, 0);
+    sg.addColorStop(0, 'rgba(120,200,255,0)'); sg.addColorStop(.5, 'rgba(140,210,255,.35)'); sg.addColorStop(1, 'rgba(120,200,255,0)');
+    ctx.fillStyle = sg; ctx.fillRect(scanX - 60, 260, 120, 600); ctx.fillStyle = 'rgba(200,235,255,.9)'; ctx.fillRect(scanX - 1, 260, 2, 600); ctx.restore();
+  }
+  const m = LIB.find(g => g.match);
+  if (matched > 0) {
+    const pulse = (lt - 3.0) % 1.2 / 1.2; glow(m.x, m.y, 60 + 120 * pulse, C.amber, .5 * (1 - pulse));
+    ctx.save(); ctx.strokeStyle = rgba(C.amber, .9 * matched); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.x, m.y, 52, 0, TAU); ctx.stroke(); ctx.restore();
+    pill(m.x, m.y - 78, '成员甲 · 骨架 B1', C.amber, { alpha: matched, scale: E.outBack(prog(lt, 3.1, 3.6)), size: 20 });
+  }
+  const link = prog(lt, 3.4, 4.1);
+  if (link > 0) drawLink([m.x - 40, m.y], [px + 80, py], { grow: E.inOut(link), color: C.amber, width: 3, flow: { t: lt, speed: .6, count: 4 }, bend: .5 });
+  const travel = prog(lt, 4.1, 4.9);
+  if (travel > 0) { const p = travel < 1 ? curvePoint([m.x - 40, m.y], [px + 150, py - 20], E.inOut(travel)) : [px + 150, py - 20]; drawArtifact('backbone', p[0], p[1], 36, { ring: C.amber, glow: 1.2 }); }
+  const snap = prog(lt, 4.85, 5.3);
+  if (snap > 0) { glow(px + 150, py - 20, 200 * snap, C.amber, .6 * (1 - snap)); }
+  pill(px, py - 150, '直接复用', C.amber, { icon: 'check', alpha: clamp(snap * 2), scale: E.outBack(prog(lt, 4.9, 5.4)), size: 30 });
+  ctx.restore();
+}
+const PIPE = [{ x: 520, label: '骨架', tool: 'RFdiffusion', col: C.blue, kind: 'backbone' }, { x: 960, label: '序列', tool: 'ProteinMPNN', col: C.violet, kind: 'sequence' }, { x: 1400, label: '结构', tool: 'Boltz-2', col: C.cyan, kind: 'structure' }];
+function reusePhaseB(lt, L, A) {
+  const s = L[1].s, y = 520;
+  ctx.save(); ctx.globalAlpha *= A;
+  // links
+  for (let k = 0; k < 2; k++) drawLink([PIPE[k].x + 70, y], [PIPE[k + 1].x - 70, y], { color: '#a9b8ff', width: 2, flow: { t: lt, speed: .5, count: 3 } });
+  // knob
+  const kx = 960, ky = 300, kr = 46, turn = E.inOut(prog(lt, s + .2, s + .9));
+  glow(kx, ky, 120, C.violet, .25 + .3 * turn);
+  ctx.beginPath(); ctx.arc(kx, ky, kr, 0, TAU); const kg = ctx.createRadialGradient(kx - 14, ky - 16, 4, kx, ky, kr); kg.addColorStop(0, '#5a6ad0'); kg.addColorStop(1, '#1a2160');
+  ctx.fillStyle = kg; ctx.fill(); ctx.strokeStyle = 'rgba(200,210,255,.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+  for (let i = 0; i <= 10; i++) { const a = lerp(-Math.PI * 1.25, Math.PI * .25, i / 10); ctx.strokeStyle = 'rgba(190,200,255,.5)'; ctx.beginPath(); ctx.moveTo(kx + Math.cos(a) * (kr + 8), ky + Math.sin(a) * (kr + 8)); ctx.lineTo(kx + Math.cos(a) * (kr + 16), ky + Math.sin(a) * (kr + 16)); ctx.stroke(); }
+  const pa = lerp(-Math.PI * 1.05, -Math.PI * .2, turn);
+  ctx.strokeStyle = C.amber; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(kx + Math.cos(pa) * 12, ky + Math.sin(pa) * 12); ctx.lineTo(kx + Math.cos(pa) * (kr - 8), ky + Math.sin(pa) * (kr - 8)); ctx.stroke();
+  charText('调整采样温度', kx, ky - 82, { size: 27, weight: 500, color: C.dim, spacing: 3 });
+  // ripple from knob down to sequence
+  const rp = prog(lt, s + .8, s + 1.4); if (rp > 0 && rp < 1) glow(kx, lerp(ky, y, rp), 80, C.amber, .7);
+  // nodes
+  PIPE.forEach((n, k) => {
+    let col = n.col, alpha = 1, r = 58, tag = null, tagCol = null;
+    if (k === 0) { const re = prog(lt, s + 1.0, s + 1.4); col = mixHex(n.col, C.amber, re * .85); if (re > 0) { tag = '复用'; tagCol = C.amber; } }
+    else {
+      const d0 = s + 1.0 + (k - 1) * .4, dis = prog(lt, d0, d0 + .6), grow = prog(lt, d0 + .9, d0 + 1.7);
+      if (dis > 0 && grow <= 0) { alpha = 1 - dis; r = 58 * (1 - .4 * dis);
+        const pr = rng(k * 9); for (let i = 0; i < 40; i++) { const a = pr() * TAU, d = 20 + dis * (80 + pr() * 90); glow(n.x + Math.cos(a) * d, y + Math.sin(a) * d, 8, n.col, .8 * (1 - dis)); } }
+      if (grow > 0) { alpha = clamp(grow * 1.5); r = 58 * E.outBack(grow); col = C.cyan; tag = '重算'; tagCol = C.cyan;
+        ctx.save(); ctx.strokeStyle = rgba(C.cyan, .9); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(n.x, y, 84, -Math.PI / 2, -Math.PI / 2 + TAU * E.inOut(grow)); ctx.stroke(); ctx.restore(); }
+    }
+    drawArtifact(n.kind, n.x, y, r * 1.08, { ring: col, alpha, glow: 1 });
+    charText(n.label, n.x, y + 118, { size: 32, weight: 600 });
+    charText(n.tool, n.x, y + 150, { size: 18, fam: MONO, color: C.dim });
+    if (tag) pill(n.x, y - 108, tag, tagCol, { size: 22, scale: E.outBack(prog(lt, k === 0 ? s + 1.0 : s + 1.9 + (k - 1) * .4, (k === 0 ? s + 1.0 : s + 1.9 + (k - 1) * .4) + .5)) });
+  });
+  const show = prog(lt, s + 2.8, s + 3.6);
+  drawLink([380, 765], [660, 765], {color:C.amber,grow:show,width:3});
+  drawLink([820, 765], [1540, 765], {color:C.cyan,grow:show,width:3});
+  charText('沿用原骨架', 520, 832, {size:32,spacing:3,color:lighten(C.amber),p:show});
+  charText('更新序列与下游结构', 1180, 832, {size:32,spacing:3,color:lighten(C.cyan),p:show});
+  ctx.restore();
+}
+
+// ---------- 7. Workflow provenance ----------
+const PNODES = {
+  in: { k: 'data', x: 230, y: 330, label: '输入结构', d: 6, art: 'structure', col: '#8fb0ff' }, par: { k: 'data', x: 230, y: 540, label: '设计参数', d: 6 }, mod: { k: 'data', x: 230, y: 750, label: '模型权重', d: 6 },
+  rf: { k: 'calc', x: 500, y: 540, label: 'RFdiffusion', d: 5 },
+  bb: { k: 'data', x: 780, y: 540, label: '骨架 B1', d: 4, col: C.blue, art: 'backbone' }, p2: { k: 'data', x: 780, y: 760, label: '采样参数', d: 4 },
+  mp: { k: 'calc', x: 1060, y: 620, label: 'ProteinMPNN', d: 3 },
+  sq: { k: 'data', x: 1330, y: 620, label: '序列 S1', d: 2, col: C.violet, art: 'sequence' },
+  bz: { k: 'calc', x: 1560, y: 500, label: 'Boltz-2', d: 1 },
+  st: { k: 'data', x: 1740, y: 380, label: '结构', d: 0, col: C.cyan, art: 'structure' },
+};
+const PEDGES = [['in', 'rf'], ['par', 'rf'], ['mod', 'rf'], ['rf', 'bb'], ['bb', 'mp'], ['p2', 'mp'], ['mp', 'sq'], ['sq', 'bz'], ['bz', 'st']];
+const TRACE = ['st', 'bz', 'sq', 'mp', 'bb', 'rf', 'in'];
+const BRANCHES = [ // other members re-using 骨架 B1
+  { k: 'calc', x: 1060, y: 250, label: 'ProteinMPNN · 成员乙', from: 'bb' }, { k: 'data', x: 1330, y: 170, label: '序列 S2', from: 0, col: C.violet, art: 'sequence' },
+  { k: 'calc', x: 1060, y: 960, label: 'ProteinMPNN · 成员丙', from: 'bb' }, { k: 'data', x: 1330, y: 1040, label: '序列 S3', from: 2, col: C.violet, art: 'sequence' },
+];
+// The wider provenance forest: other members' runs, shared hubs and reuse links, all connected.
+const FOREST_NODES = [
+  ['pdb', 'data', -420, 540, 'PDB 数据库', '#8fb0ff', 1], ['mpw', 'data', 840, 300, 'MPNN 权重', '#c7a8ff', 1],
+  ['d_in', 'data', -420, 80, null, '#8fb0ff'], ['d_rf', 'calc', -140, 60, 'RFdiffusion · 成员丁'], ['d_bb', 'data', 120, 10, null, C.blue], ['d_mp', 'calc', 380, -40],
+  ['d_sq', 'data', 640, -70, null, C.violet], ['d_bz', 'calc', 900, -110], ['d_st', 'data', 1160, -130, null, C.cyan],
+  ['e_in', 'data', -420, 1010, null, '#8fb0ff'], ['e_rf', 'calc', -140, 1060, 'RFdiffusion · 成员戊'], ['e_bb', 'data', 120, 1110, null, C.blue], ['e_mp', 'calc', 380, 1170],
+  ['e_sq', 'data', 640, 1210, null, C.violet], ['e_bz', 'calc', 900, 1250], ['e_st', 'data', 1160, 1280, null, C.cyan],
+  ['r2_bz', 'calc', 1580, 110], ['r2_st', 'data', 1830, 90, null, C.cyan], ['f2', 'calc', 2080, 150, '筛选'], ['c2', 'data', 2320, 180, null, C.amber],
+  ['r3_bz', 'calc', 1580, 1100], ['r3_st', 'data', 1830, 1120, null, C.cyan], ['f3', 'calc', 2080, 1060, '筛选'], ['c3', 'data', 2320, 1030, null, C.amber],
+  ['r4_bz', 'calc', 1580, 780, 'Boltz-2 · 新采样'], ['r4_st', 'data', 1830, 810, null, C.cyan],
+  ['g_in', 'data', -420, -330, null, '#8fb0ff'], ['g_rf', 'calc', -140, -360, 'RFdiffusion · 成员己'], ['g_bb', 'data', 120, -390, null, C.blue], ['g_mp', 'calc', 380, -400],
+  ['g_sq', 'data', 640, -380, null, C.violet], ['g_bz', 'calc', 900, -360], ['g_st', 'data', 1160, -380, null, C.cyan], ['g_f', 'calc', 1420, -330, '筛选'],
+  ['h_mp', 'calc', 380, 1480, 'ProteinMPNN · 成员庚'], ['h_sq', 'data', 640, 1500, null, C.violet], ['h_bz', 'calc', 900, 1500], ['h_st', 'data', 1160, 1520, null, C.cyan],
+  ['h_f', 'calc', 1420, 1460, '筛选'], ['h_c', 'data', 1700, 1430, null, C.amber], ['g_c', 'data', 1700, -280, null, C.amber],
+  ['f1', 'calc', 2010, 470, '筛选'], ['c1', 'data', 2240, 540, null, C.amber], ['sum', 'calc', 2430, 650, '汇总分析'], ['rep', 'data', 2560, 820, '报告', '#ffffff'],
+].map(([id, k, x, y, label, col, hub]) => ({ id, k, x, y, label: label || null, col, hub: !!hub,
+  art: k === 'data' && !hub ? ({ [C.blue]: 'backbone', [C.violet]: 'sequence', [C.cyan]: 'structure', '#8fb0ff': 'structure' })[col] : undefined }));
+const FOREST_EDGES = [
+  ['pdb', 'rf', 1], ['pdb', 'd_rf', 1], ['pdb', 'e_rf', 1], ['mod', 'd_rf', 1], ['mod', 'e_rf', 1],
+  ['d_in', 'd_rf'], ['d_rf', 'd_bb'], ['d_bb', 'd_mp'], ['d_mp', 'd_sq'], ['d_sq', 'd_bz'], ['d_bz', 'd_st'],
+  ['e_in', 'e_rf'], ['e_rf', 'e_bb'], ['e_bb', 'e_mp'], ['e_mp', 'e_sq'], ['e_sq', 'e_bz'], ['e_bz', 'e_st'],
+  ['mpw', 'mp', 1], ['mpw', 'br0', 1], ['mpw', 'd_mp', 1], ['mpw', 'br2', 1], ['mpw', 'e_mp', 1],
+  ['br1', 'r2_bz'], ['r2_bz', 'r2_st'], ['r2_st', 'f2'], ['d_st', 'f2'], ['f2', 'c2'],
+  ['br3', 'r3_bz'], ['r3_bz', 'r3_st'], ['r3_st', 'f3'], ['e_st', 'f3'], ['f3', 'c3'],
+  ['sq', 'r4_bz', 1], ['r4_bz', 'r4_st'], ['st', 'f1'], ['r4_st', 'f1'], ['f1', 'c1'],
+  ['pdb', 'g_rf', 1], ['g_in', 'g_rf'], ['g_rf', 'g_bb'], ['g_bb', 'g_mp'], ['mpw', 'g_mp', 1], ['g_mp', 'g_sq'], ['g_sq', 'g_bz'], ['g_bz', 'g_st'],
+  ['g_st', 'g_f'], ['d_st', 'g_f', 1], ['g_f', 'g_c'], ['g_c', 'c2', 1],
+  ['e_bb', 'h_mp', 1], ['mpw', 'h_mp', 1], ['h_mp', 'h_sq'], ['h_sq', 'h_bz'], ['h_bz', 'h_st'], ['h_st', 'h_f'], ['e_st', 'h_f', 1], ['h_f', 'h_c'], ['h_c', 'c3', 1],
+  ['c1', 'sum'], ['c2', 'sum'], ['c3', 'sum'], ['sum', 'rep'],
+];
+// Unnamed results that sit outside the traced lineage: loose nodes and small isolated clusters.
+let LOOSE_NODES = null;
+function buildDust() {
+  const taken = [...Object.values(PNODES), ...BRANCHES, ...FOREST_NODES].map(n => [n.x, n.y]);
+  const r = rng(4242), dust = [];
+  for (let tries = 0; dust.length < 150 && tries < 6000; tries++) {
+    const x = -900 + r() * 3820, y = -470 + r() * 2140;
+    if (taken.some(([a, b]) => Math.hypot(a - x, b - y) < 95)) continue;
+    if (dust.some(d => Math.hypot(d.x - x, d.y - y) < 70)) continue;
+    dust.push({ x, y, k: r() < .35 ? 'calc' : 'data', s: 11 + r() * 13, col: [C.blue, C.violet, C.cyan, '#8fb0ff', C.amber][Math.floor(r() * 4.3)],
+      a: .35 + r() * .45, ph: r() * TAU, delay: r() });
+  }
+  const edges = [];
+  dust.forEach((d, i) => {
+    let best = -1, bestDist = 200;
+    dust.forEach((e, j) => { const dist = Math.hypot(d.x - e.x, d.y - e.y); if (j !== i && dist < bestDist) { best = j; bestDist = dist; } });
+    if (best >= 0 && r() < .55) edges.push([i, best]);
+  });
+  return { dust, edges };
+}
+function drawDust(lt, appear) {
+  if (appear <= 0) return;
+  LOOSE_NODES = LOOSE_NODES || buildDust();
+  const { dust, edges } = LOOSE_NODES, shown = d => E.out(clamp((appear * 1.6 - d.delay * .6), 0, 1));
+  ctx.save(); ctx.lineWidth = 2;
+  edges.forEach(([i, j]) => {
+    const A = dust[i], B = dust[j], a = Math.min(shown(A), shown(B));
+    if (a <= 0) return;
+    ctx.strokeStyle = rgba('#93b4ff', .34 * a); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+  });
+  dust.forEach(d => {
+    const a = shown(d) * d.a * (.75 + .25 * Math.sin(lt * 1.3 + d.ph));
+    if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha *= a;
+    glow(d.x, d.y, d.s * 3.2, d.col, .35);
+    if (d.k === 'data') {
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.s, 0, TAU); ctx.fillStyle = rgba(darken(d.col, .2), .75); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; ctx.stroke();
+    } else {
+      roundRect(d.x - d.s, d.y - d.s, d.s * 2, d.s * 2, d.s * .35); ctx.fillStyle = 'rgba(40,30,110,.7)'; ctx.fill();
+      ctx.strokeStyle = rgba(C.violet, .8); ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    ctx.restore();
+  });
+  ctx.restore();
+}
+function graphNode(id) {
+  if (PNODES[id]) return PNODES[id];
+  if (id.startsWith('br')) return BRANCHES[+id.slice(2)];
+  return FOREST_NODES.find(n => n.id === id);
+}
+function drawForest(lt, start) {
+  const appear = {};
+  FOREST_NODES.forEach((n, i) => { appear[n.id] = start + (n.hub ? 0 : .3 + i * .1); });
+  FOREST_EDGES.forEach(([a, b, reuse]) => {
+    const A = graphNode(a), B = graphNode(b), t0 = Math.max(appear[a] ?? start, appear[b] ?? start) - .3;
+    const grow = prog(lt, t0, t0 + .5);
+    drawLink([A.x + (A.k === 'calc' ? 30 : 28), A.y], [B.x - (B.k === 'calc' ? 30 : 28), B.y], { grow: E.inOut(grow), color: reuse ? C.amber : '#93b4ff', width: reuse ? 1.8 : 1.6,
+      alpha: reuse ? .8 : .6, lineAlpha: reuse ? .6 : .45, dash: reuse ? [8, 6] : null, flow: reuse ? { t: lt, speed: .35, count: 2 } : { t: lt, speed: .3, count: 1 } });
+  });
+  FOREST_NODES.forEach(n => {
+    const a = E.out(prog(lt, appear[n.id], appear[n.id] + .4)) * (n.hub ? 1 : .85);
+    drawNode({ ...n, label: n.label }, a, n.hub ? { ring: .35 + .25 * Math.sin(lt * 3), ringCol: C.amber } : {});
+  });
+}
+function drawNode(n, a, o = {}) {
+  if (a <= 0) return;
+  const col = n.col || (n.k === 'calc' ? C.violet : '#8fb0ff'), ring = o.ring || 0;
+  ctx.save(); ctx.globalAlpha *= a;
+  glow(n.x, n.y, 70 + ring * 60, o.ringCol || col, .25 + ring * .5);
+  if (n.art) {
+    ctx.restore(); drawArtifact(n.art, n.x, n.y, 33, { ring: col, glow: .7, alpha: a }); ctx.save(); ctx.globalAlpha *= a;
+  } else if (n.k === 'data') {
+    ctx.beginPath(); ctx.arc(n.x, n.y, 28, 0, TAU); const g = ctx.createRadialGradient(n.x - 8, n.y - 10, 2, n.x, n.y, 28);
+    g.addColorStop(0, rgba(lighten(col, .5), .9)); g.addColorStop(1, rgba(darken(col, .3), .7)); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+  } else {
+    roundRect(n.x - 30, n.y - 30, 60, 60, 12); ctx.fillStyle = 'rgba(40,30,110,.85)'; ctx.fill(); ctx.strokeStyle = rgba(C.violet, .95); ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = lighten(C.violet, .5); ctx.beginPath(); ctx.moveTo(n.x - 8, n.y - 12); ctx.lineTo(n.x + 12, n.y); ctx.lineTo(n.x - 8, n.y + 12); ctx.closePath(); ctx.fill();
+  }
+  if (ring > 0) { ctx.strokeStyle = rgba(o.ringCol || C.cyan, ring); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(n.x, n.y, 44 + (1 - ring) * 20, 0, TAU); ctx.stroke(); }
+  ctx.restore();
+  if (n.label && !o.noLabel) charText(n.label, n.x, n.y + 62, { size: n.k === 'calc' ? 19 : 21, weight: 500, fam: n.k === 'calc' ? MONO : SANS, alpha: a * .95, color: n.k === 'calc' ? '#cdbcff' : C.text });
+}
+function drawBlackBox(x, y, s, lt, alpha, open) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.scale(s, s);
+  const a = 120, h = 140, lift = open * 60;
+  const top = [[0, -a * .58 - h / 2 - lift], [a, -h / 2 - lift], [0, a * .58 - h / 2 - lift], [-a, -h / 2 - lift]];
+  const left = [[-a, -h / 2], [0, a * .58 - h / 2], [0, a * .58 + h / 2], [-a, h / 2]];
+  const right = [[a, -h / 2], [0, a * .58 - h / 2], [0, a * .58 + h / 2], [a, h / 2]];
+  glow(0, 0, 330, C.violet, .25 + .3 * open);
+  if (open > 0) { glow(0, -h / 2, 200 * open, '#ffffff', .6 * open); }
+  [[left, '#141a46', '#0a0e2c'], [right, '#1c2460', '#0d1238']].forEach(([pts, c1, c2]) => {
+    polyPath(pts); const g = ctx.createLinearGradient(0, -h / 2, 0, h); g.addColorStop(0, c1); g.addColorStop(1, c2); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = rgba(C.cyan, .7); ctx.lineWidth = 1.6; ctx.stroke();
+  });
+  polyPath(top); ctx.fillStyle = '#2a347c'; ctx.fill(); ctx.strokeStyle = rgba(C.cyan, .9); ctx.lineWidth = 1.8; ctx.stroke();
+  // circuit lines on faces
+  ctx.strokeStyle = rgba(C.violet, .5 + .3 * Math.sin(lt * 3)); ctx.lineWidth = 1.2;
+  for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-a + 20, -h / 2 + 30 + i * 28 + 4); ctx.lineTo(-a / 2, -h / 2 + 30 + i * 28 + a * .29); ctx.lineTo(-12, -h / 2 + 30 + i * 28 + a * .5); ctx.stroke(); }
+  ctx.restore();
+}
+SCENES.provenance = (lt, D, L) => {
+  const g0 = L[1].s + 1.3;               // graph starts growing
+  const boxOut = E.inOut(prog(lt, g0 - .4, g0 + .6));
+  // phase A — Workflow engine with data streams
+  if (boxOut < 1) {
+    const A = 1 - boxOut, bx = 960, by = lerp(520, 470, boxOut), bs = lerp(1, .6, boxOut);
+    const open = E.outBack(prog(lt, L[1].s + .2, L[1].s + .9)) * (1 - boxOut);
+    const streams = prog(lt, .3, 1.2) * A;
+    for (let i = 0; i < 26; i++) {
+      const r = rng(i + 3), lane = (r() - .5) * 260, sp = .25 + r() * .2, ph = r();
+      const p = (lt * sp + ph) % 1, col = [C.cyan, C.blue, C.violet, C.amber][i % 4];
+      const inb = curvePoint([120, 520 + lane], [bx - 120 * bs, by], p, .6), outb = curvePoint([bx + 120 * bs, by], [1800, 520 + lane * .7], p, .6);
+      glow(inb[0], inb[1], 16, col, .8 * streams); glow(outb[0], outb[1], 12, '#ffffff', .5 * streams * open);
+    }
+    drawBlackBox(bx, by, bs, lt, A, open);
+    if (open > 0) for (let i = 0; i < 7; i++) {
+      const r = rng(i * 13), p = ((lt - L[1].s - .4) * .55 + i / 7) % 1; if (lt < L[1].s + .4) continue;
+      const x = bx + (r() - .5) * 340 * p, y = by - 100 - p * 260;
+      glassPanel(x - 46, y - 16, 92, 32, 8, { alpha: open * (1 - p) * A });
+      ctx.save(); ctx.globalAlpha *= open * (1 - p) * A; ctx.fillStyle = rgba([C.cyan, C.amber, C.violet][i % 3], .9); ctx.fillRect(x - 34, y - 3, 46 * (.4 + r() * .6), 6); ctx.restore();
+    }
+    const wm = prog(lt, .35, 1.55) * A;
+    if (wm > 0) {
+      charText('溯研工作流引擎', 960, 245, { size: 82, weight: 600, fam: SANS, spacing: 8, p: wm, grad: ['#ffffff', '#a9c0ff', C.violet], glow: rgba(C.blue, .7), glowBlur: 30 });
+      charText('记录依赖   ·   回溯来源', 960, 830, { size: 30, weight: 400, spacing: 10, color: C.dim, p: prog(lt, L[0].s + L[0].d * .7, L[0].s + L[0].d + .3), alpha: A });
+    }
+  }
+  if (lt < g0 - .4) return;
+  // phase B — provenance graph grows backward from the final structure
+  const zp = E.inOut(prog(lt, L[2].s + 2.2, D - .5)), zoom = lerp(1, .48, zp);
+  ctx.save(); ctx.translate(960, 540); ctx.scale(zoom, zoom); ctx.translate(-lerp(960, 1010, zp), -lerp(540, 600, zp));
+  drawDust(lt, prog(lt, L[2].s + 3.2, D - 1.5));
+  const depthAt = d => g0 + d * .42;
+  const branchesAt = L[2].s + 2.4;
+  if (lt > branchesAt + .8) drawForest(lt, branchesAt + .9);
+  PEDGES.forEach(([a, b]) => {
+    const A = PNODES[a], B = PNODES[b]; const start = depthAt(B.d), grow = prog(lt, start, start + .45);
+    drawLink([A.x + 32, A.y], [B.x - 32, B.y], { grow: E.inOut(grow), reverse: true, color: A.k === 'calc' ? '#c7a8ff' : '#93b4ff', width: 2, flow: { t: lt, speed: .45, count: 2 } });
+  });
+  // backward trace pulse
+  const tr = prog(lt, L[2].s - .2, L[2].s + 1.8);
+  const segs = TRACE.length - 1, pos = tr * segs, si = Math.min(segs - 1, Math.floor(pos));
+  const rings = {};
+  if (tr > 0 && tr < 1) { const A = PNODES[TRACE[si]], B = PNODES[TRACE[si + 1]]; const p = curvePoint([B.x + 32, B.y], [A.x - 32, A.y], 1 - (pos - si));
+    glow(p[0], p[1], 70, C.cyan, .9); glow(p[0], p[1], 16, '#ffffff', 1); }
+  TRACE.forEach((id, k) => { const hit = lt - (L[2].s - .2 + (k / segs) * 2.0); if (hit > 0) rings[id] = Math.max(0, 1 - hit / 1.6); });
+  Object.entries(PNODES).forEach(([id, n]) => {
+    const a = E.out(prog(lt, depthAt(n.d) - .05, depthAt(n.d) + .35));
+    drawNode(n, a, { ring: rings[id] || 0, ringCol: C.cyan });
+  });
+  // other members branch off the shared backbone
+  BRANCHES.forEach((b, i) => {
+    const at = branchesAt + Math.floor(i / 2) * .5 + (i % 2) * .45, from = typeof b.from === 'string' ? PNODES[b.from] : BRANCHES[b.from];
+    const grow = prog(lt, at, at + .5);
+    drawLink([from.x + 32, from.y], [b.x - 32, b.y], { grow: E.inOut(grow), color: C.amber, width: 2.2, flow: { t: lt, speed: .5, count: 2 } });
+    drawNode(b, E.out(prog(lt, at + .35, at + .7)), { ring: 0 });
+  });
+  if (lt > branchesAt) { const p = (lt - branchesAt) % 1.4 / 1.4; glow(PNODES.bb.x, PNODES.bb.y, 60 + 120 * p, C.amber, .55 * (1 - p)); }
+  ctx.restore();
+  const la = prog(lt, g0 + .5, g0 + 1.2) * (1 - prog(lt, branchesAt, branchesAt + .8));
+  if (la > 0) {
+    ctx.save(); ctx.globalAlpha *= la; ctx.fillStyle = '#8fb0ff'; ctx.beginPath(); ctx.arc(1660, 72, 10, 0, TAU); ctx.fill();
+    roundRect(1750, 62, 20, 20, 5); ctx.strokeStyle = C.violet; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    charText('数据', 1678, 80, { size: 20, align: 'left', color: C.dim, alpha: la }); charText('计算', 1780, 80, { size: 20, align: 'left', color: C.dim, alpha: la });
+  }
+  const fam = prog(lt, branchesAt + .6, branchesAt + 1.6);
+  if (fam > 0) pill(960, 120, '同一份骨架，被三位成员沿用', C.amber, { size: 24, alpha: fam * (1 - prog(lt, L[2].s + 5.5, L[2].s + 6.5)), scale: E.outBack(fam) });
+};
+
+// ---------- 8. Finale ----------
+const CLUSTERS = [{ name: '蛋白质设计', x: 700, y: 560, c: C.cyan, lit: true }, { name: '小分子药物', x: 1240, y: 330, c: C.violet }, { name: '材料模拟', x: 1400, y: 720, c: C.blue },
+                  { name: '催化反应', x: 380, y: 290, c: C.amber }, { name: '更多 AI4S 场景', x: 1680, y: 470, c: '#c9d3ff' }];
+SCENES.finale = (lt, D, L) => {
+  const dim = 1 - .8 * E.inOut(prog(lt, L[1].s - .6, L[1].s + .2));
+  const cOut = 1 - E.inOut(prog(lt, L[2].s - .8, L[2].s));
+  if (cOut > 0) {
+    ctx.save(); const z = 1 + .06 * lt / D; ctx.translate(960, 540); ctx.scale(z, z); ctx.translate(-960, -540); ctx.globalAlpha *= dim * cOut;
+    CLUSTERS.forEach((c, i) => {
+      const at = i === 0 ? 0 : .7 + i * .65, ap = E.out(prog(lt, at, at + .8)); if (ap <= 0) return;
+      if (i > 0) drawLink([CLUSTERS[0].x, CLUSTERS[0].y], [c.x, c.y], { grow: E.inOut(prog(lt, at - .3, at + .4)), color: c.c, width: 1.4, alpha: .7, flow: { t: lt, speed: .3, count: 3 }, bend: .3 });
+      const r = rng(i * 19 + 2), pts = [];
+      for (let k = 0; k < 26; k++) { const a = r() * TAU, d = Math.sqrt(r()) * 120; pts.push([c.x + Math.cos(a) * d * 1.3, c.y + Math.sin(a) * d]); }
+      ctx.save(); ctx.globalAlpha *= dim * cOut * ap;
+      pts.forEach((p, k) => { const q = pts[(k * 5 + 1) % pts.length]; ctx.strokeStyle = rgba(c.c, .3); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke(); });
+      pts.forEach((p, k) => { const tw = .5 + .5 * Math.sin(lt * 2 + k); glow(p[0], p[1], 14, c.c, .6 * tw); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], 1.8, 0, TAU); ctx.fill(); });
+      glow(c.x, c.y, 220, c.c, c.lit ? .3 : .15);
+      ctx.restore();
+      charText(c.name, c.x, c.y + 175, { size: c.lit ? 30 : 26, weight: c.lit ? 600 : 500, color: c.lit ? C.text : lighten(c.c, .3), alpha: dim * cOut * ap * prog(lt, .45, .8), spacing: 4 });
+    });
+    ctx.restore();
+  }
+  // statement
+  const sIn = prog(lt, L[1].s - .2, L[1].s + .8), sOut = 1 - E.inOut(prog(lt, L[2].s - .8, L[2].s - .1));
+  if (sIn > 0 && sOut > 0) {
+    const w1 = textWidth('让算力，花在', 76, 600), w2 = textWidth('新发现', 92, 700), w3 = textWidth('上', 76, 600);
+    const x0 = 960 - (w1 + w2 + w3) / 2;
+    charText('让算力，花在', x0, 520, { size: 76, weight: 600, align: 'left', p: sIn, alpha: sOut });
+    charText('新发现', x0 + w1, 524, { size: 92, weight: 700, align: 'left', p: prog(lt, L[1].s + .6, L[1].s + 1.4), alpha: sOut, grad: ['#fff1d6', C.amber, '#ff9b6a'], glow: rgba(C.amber, .6), glowBlur: 30 });
+    charText('上', x0 + w1 + w2, 520, { size: 76, weight: 600, align: 'left', p: prog(lt, L[1].s + 1.0, L[1].s + 1.5), alpha: sOut });
+    const r2 = prog(lt, L[1].s + 2.0, L[1].s + 2.8);
+    charText('而不是重复劳动', 960, 640, { size: 44, weight: 400, spacing: 8, color: C.dim, p: r2, alpha: sOut * lerp(1, .45, prog(lt, L[1].s + 3.2, L[1].s + 3.8)) });
+    const st = E.inOut(prog(lt, L[1].s + 3.0, L[1].s + 3.6)); const sw = textWidth('而不是重复劳动', 44, 400, SANS, 8);
+    if (st > 0) { ctx.save(); ctx.globalAlpha *= sOut; ctx.fillStyle = C.red; ctx.shadowColor = C.red; ctx.shadowBlur = 12; ctx.fillRect(960 - sw / 2 - 10, 624, (sw + 20) * st, 3); ctx.restore(); }
+  }
+  // lockup
+  const lk = prog(lt, L[2].s - .4, L[2].s + .8);
+  if (lk > 0) {
+    Mol.cartoon({ cx: 960, cy: 470, size: 1100, yaw: lt * .12, pitch: -.35, alpha: .16 * lk });
+    drawEmblem(960, 300, 64, prog(lt, L[2].s - .3, L[2].s + 1.2), lk);
+    heroWord('溯研', 960, 575 + (1 - E.out(lk)) * 30, 180, 36, E.out(lk), prog(lt, L[2].s + 1.0, L[2].s + 2.4));
+    charText('让科学结果  被信任  ·  被复用', 960, 690, { size: 40, weight: 500, spacing: 6, p: prog(lt, L[2].s + .9, L[2].s + 2.3), grad: ['#ffffff', '#bfe9ff'] });
+    charText('华为 ICT 大赛   ·   AI4S 科学产物工作台', 960, 780, { size: 27, weight: 500, spacing: 6, color: C.dim, p: prog(lt, L[2].s + 1.8, L[2].s + 3.0) });
+  }
+};
+
+// ===================================================================
+// Subtitles
+// ===================================================================
+function subtitleChunks() {
+  const out = [];
+  TL.lines.forEach(line => {
+    const text = line.text.replace(/[。]$/, '');
+    const parts = line.captions || [text];
+    const total = parts.reduce((a, p) => a + [...p].length, 0);
+    let t = line.start;
+    parts.forEach(p => { const d = line.duration * [...p].length / total; out.push({ text: p.replace(/[，：；。]$/, ''), start: t, end: t + d }); t += d; });
+  });
+  return out;
+}
+let SUBS = null;
+function drawSubtitles(t) {
+  SUBS = SUBS || subtitleChunks();
+  const s = SUBS.find(c => t >= c.start && t < c.end); if (!s) return;
+  const a = prog(t, s.start, s.start + .075) * (1 - prog(t, s.end - .07, s.end));
+  ctx.save(); ctx.globalAlpha *= a; setFont(40, 500); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.letterSpacing = '2px';
+  ctx.shadowColor = 'rgba(0,0,10,.85)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 2; ctx.fillStyle = '#f4f6ff';
+  ctx.fillText(s.text, W / 2, 1012); ctx.restore(); ctx.letterSpacing = '0px';
+}
+
+// ===================================================================
+// Frame composition
+// ===================================================================
+const FADES = { open: [0, .9], pipeline: [.9, .9], pain: [.9, 0], reveal: [0, .9], identity: [.9, .9], reuse: [.9, .9], provenance: [.9, .9], estimate: [.9, .9], compare: [.9, .9], storage: [.9, .9], cloud: [.9, .9], finale: [.9, 0] };
+const layers = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; });
+
+function painAmount(t) {
+  const s = TL.scenes.find(x => x.id === 'pain');
+  return prog(t, s.start + 1, s.start + 6) * (1 - prog(t, s.start + s.duration - 1, s.start + s.duration + 2.5));
+}
+
+function renderFrame(t) {
+  // The cloud and finale reprise the original background at the same phase.
+  const section = TL.scenes.find(sc => sc.id === 'estimate');
+  const cloud = TL.scenes.find(sc => sc.id === 'cloud');
+  const offset = cloud.start - 120.044;
+  TNOW = t - offset * E.inOut(prog(t, section.start, cloud.start));
+  ctx = mainCtx;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  drawBackground(TNOW, painAmount(t));
+  contentCtx.setTransform(1, 0, 0, 1, 0, 0); contentCtx.clearRect(0, 0, W, H);
+  let li = 0;
+  TL.scenes.forEach(sc => {
+    const [fi, fo] = FADES[sc.id];
+    const lt = t - sc.start, D = sc.duration;
+    if (lt < -fi / 2 || lt > D + fo / 2) return;
+    const a = (fi ? prog(lt, -fi / 2, fi / 2) : (lt >= 0 ? 1 : 0)) * (fo ? 1 - prog(lt, D - fo / 2, D + fo / 2) : (lt <= D ? 1 : 0));
+    if (a <= 0) return;
+    const layer = layers[li++ % 2], lc = layer.getContext('2d');
+    lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, W, H); lc.globalAlpha = 1;
+    ctx = lc;
+    // Settle the camera before the shared particle field crosses the cut.
+    const settle = sc.id === 'pain' ? 1 - E.inOut(prog(lt, D - 2.15, D)) : 1;
+    const z = 1 + .025 * clamp(lt / D) * settle;
+    ctx.translate(960, 540); ctx.scale(z, z); ctx.translate(-960, -540);
+    SCENES[sc.id](lt, D, sc.lines, t);
+    contentCtx.save(); contentCtx.globalAlpha = a; contentCtx.drawImage(layer, 0, 0); contentCtx.restore();
+  });
+  ctx = contentCtx;
+  // brand mark between reveal and finale
+  const rv = TL.scenes.find(s => s.id === 'reveal'), fn = TL.scenes.find(s => s.id === 'finale');
+  const bm = prog(t, rv.start + rv.duration, rv.start + rv.duration + 1) * (1 - prog(t, fn.start - .8, fn.start));
+  if (bm > 0) { drawEmblem(66, 66, 20, 1, .75 * bm); charText('溯研', 98, 76, { size: 26, weight: 600, align: 'left', alpha: .75 * bm, spacing: 4 }); }
+  ctx = mainCtx;
+  mainCtx.drawImage(contentCanvas, 0, 0);
+  bloom(.35);
+  drawBokeh(TNOW);
+  ctx.drawImage(vignette, 0, 0);
+  ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .036; ctx.drawImage(GRAIN[Math.floor(t * 30) % GRAIN.length], 0, 0, W, H); ctx.restore();
+  // fade from / to black
+  const black = Math.max(1 - prog(t, 0, 1.2), prog(t, TL.total - 1.6, TL.total - .1));
+  if (black > 0) { ctx.fillStyle = `rgba(0,0,0,${black})`; ctx.fillRect(0, 0, W, H); }
+  drawSubtitles(t);
+}
+
+window.renderFrame = renderFrame;
+window.frameData = (t, q) => { renderFrame(t); return mainCanvas.toDataURL('image/jpeg', q || .94); };
+window.ready = new Promise(resolve => window.addEventListener('load', resolve)).then(() => document.fonts.load(`600 40px ${SANS}`)).then(() => document.fonts.load(`200 40px ${LATIN}`)).then(() => { Mol.bakeThumbs(); return true; });
+</script>
+<script src="mol3d.js"></script>
+<script src="cloud.js"></script>
+<script src="strategy.js"></script>
+</body></html>

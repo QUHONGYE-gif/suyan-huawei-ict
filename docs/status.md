@@ -1,17 +1,21 @@
-# 华为 ICT 适配进度 · 2026-12-12
+# 华为 ICT 适配进度 · 2026-12-13
 
 [返回比赛入口](../README.md) · [比赛适配清单](ict_checklist.md) · [独立私有仓库](https://github.com/QUHONGYE-gif/suyan-huawei-ict)
 
-已在个人账户创建比赛仓库，开发分支为 `dev-qhy`。当前仓库未留存华为云开通或部署验收记录。
+已在个人账户创建比赛仓库，开发分支为 `dev-qhy`。
 
-## 本地同步与验证
+## 比赛宣传片 · 2026-12-13
+
+已在本地导出 [03:48.60 宣传片 V3](../promo/ict-20261213-v3/README.md)，保留 [04:01.60 技术加长版](../promo/ict-20261213-v2/README.md)和[三分钟版](../promo/ict-20261213/README.md)。V3 修复了骨架去噪、GPU 机柜和三张功能卡片的排版冲突，精简两处副标题。保留工作流引擎、贝叶斯回归、保形推断、存储策略和华为云协同架构，删去电表排名对照。已验证全片音视频可解码、时间戳连续、字幕时序及工程包完整性。
+
+## 本地同步与验证 · 2026-12-12
 
 - 从原仓库本地 Git 对象导出已核对的 [main 合并提交 e9ddf3f](https://github.com/QUHONGYE-gif/ai4s-workspace/commit/e9ddf3feaf297392eb070f761d950bb665afe153)，在本地核对业务、测试、资料与历史证据。保留比赛规则、已有本地修改及 PyMOL 1CRN 示例。未引入原 Git 历史、远端、开发技能或服务器专用 3011 转发。比赛仓库排除个人成员映射与原服务器配置，历史实验链接指向上游固定版本。新版工作台通过 AI4S_ENGINE_PORT 转发到本机独立引擎，默认端口 3003。
 - macOS，Python 3.12.13，使用 `uv sync --frozen --python 3.12 --cache-dir .local/uv-cache` 安装比赛专用环境。执行 `for t in tests/*.cjs; do node "$t" || break; done`，六个脚本均通过。完整 pytest 收集时缺少 aiida，`.venv/bin/python -m pytest -q -rs tests --ignore=tests/test_reuse_decision.py` 得到 89 通过、22 跳过。日志和同步前备份在本地 `.local/sync.pmBvvP/`。
 - 首次建仓从 Git 暂存区导出干净副本，在 macOS、Python 3.12.13 和 Node.js 25.9.0 下按[轻量回归命令](environment.md)核验。6 个前端脚本通过。首次 Python 检查受沙箱回环端口限制，允许本机监听后复验 89 通过、22 跳过，另排除依赖 AiiDA 的决策测试文件。导出目录为本地 `.local/ict-check.13ePgH/`。
 - 真实引擎另需[指定内核](engine_service.md)及独立环境。本轮未执行模型推理、AiiDA 集成、真实大模型调用或云端验收。
 
-## 比赛下一步
+## 12 月 12 日的比赛安排
 
 按[适配清单](ict_checklist.md)先记录码道开发过程，并验证 MaaS 返回的结构化提案。
 

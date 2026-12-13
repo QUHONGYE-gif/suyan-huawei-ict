@@ -1,0 +1,4 @@
+# PDB records use 80 fixed columns. Preserve the padding in the source files.
+**/structures/*.pdb -text whitespace=-blank-at-eol
+# Preserve the original CSV line endings in the exported benchmark tables.
+**/rerank.csv -text whitespace=cr-at-eol
