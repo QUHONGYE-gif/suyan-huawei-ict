@@ -1,6 +1,6 @@
 # 溯研 · 华为 ICT 创新赛适配清单
 
-[仓库入口](../README.md) · [当前状态与历史证据](status.md) · [开发环境](environment.md) · [部署边界](operations.md)
+[仓库入口](../README.md) · [当前状态与历史证据](status.md) · [云控制台截图](ict-console-20261213/README.md) · [开发环境](environment.md) · [部署边界](operations.md)
 
 **赛题 1　基于华为云产品打造 AI 创新应用（中国区）**
 
