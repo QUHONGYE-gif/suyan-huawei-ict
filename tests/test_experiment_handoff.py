@@ -58,6 +58,30 @@ def test_registration_handoff_preserves_source_and_ignores_later_edits(tmp_path)
         assert original['defaults']['rfd-1__length'] == 80
 
 
+def test_workflow_trash_does_not_hide_active_registrations(tmp_path):
+    with TestClient(create_app(tmp_path)) as client:
+        def register():
+            draft = client.post("/api/workflows", json={"template": "protein"}).json()["draft"]
+            path = f"/api/workflows/{draft['id']}"
+            response = client.post(path + "/registrations", json={
+                "expected_revision": 0, "operation_id": "register", "node_ids": ["rfd-1"],
+            })
+            assert response.status_code == 200
+            return path, response.json()["registration"]["id"]
+
+        _, active = register()
+        discarded, _ = register()
+        deletion = client.post(discarded + "/delete", json={
+            "expected_revision": 0, "operation_id": "discard",
+        })
+        assert deletion.status_code == 200
+        assert client.get(discarded).status_code == 404
+        response = client.get("/api/experiments/workflows")
+        assert response.status_code == 200
+        workflows = response.json()["workflows"]
+        assert [w["registrationSource"]["registrationId"] for w in workflows] == [active]
+
+
 def test_multiple_model_nodes_have_independent_keys():
     snapshot = {'steps': [{'id': i, 'model_id':'rfdiffusion', 'label':i,
                            'params':{'length':80,'num_designs':1,'rfd_steps':50}, 'inputs':{}}

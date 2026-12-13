@@ -112,7 +112,9 @@ def registrations(service):
     result = []
     with service.store.lock:
         for path in sorted((service.store.root / "workflows").glob("*.json")):
-            envelope = service._read(path.stem)
+            envelope = service.store.read("workflows", path.stem, include_deleted=True)
+            if envelope.get("deleted"):
+                continue
             for registration in envelope["registrations"]:
                 if service.registration_current(envelope, registration):
                     result.append(build_workflow(envelope["draft"]["name"], registration["snapshot"],
