@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>真实实验 · 研序</title>
+    <title>真实实验 · 溯研</title>
     <style>
       body {
         margin: 0;
@@ -31,6 +31,7 @@
       h2 {
         font-size: 19px;
       }
+      [hidden] { display: none !important; }
       .grid {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -72,6 +73,10 @@
         opacity: 0.5;
         cursor: wait;
       }
+      #unlock { max-width: 540px; margin: 48px auto; }
+      .artifact { padding: 12px 0; border-top: 1px solid #e0e6ee; overflow-wrap: anywhere; }
+      .artifact button { width: auto; margin: 6px 8px 0 0; font-size: 14px; }
+      .artifact small { display: block; margin-top: 8px; }
       .fields {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -142,7 +147,14 @@
         </div>
         <span id="health" role="status">正在连接引擎…</span>
       </header>
-      <div class="grid">
+      <form id="unlock" class="card" hidden>
+        <h2>访问比赛项目</h2>
+        <label>项目访问令牌<input type="password" id="access-token" autocomplete="off" required /></label>
+        <small class="muted">仅供当前页面使用，刷新后需重新输入。请勿填写云服务密钥。</small>
+        <button id="connect">连接项目</button>
+        <p id="access-error" class="error" role="alert"></p>
+      </form>
+      <div class="grid" id="workspace" hidden>
         <section class="card">
           <h2>实验设置</h2>
           <form id="form">
@@ -184,7 +196,7 @@
             </details>
           </div>
           <div class="card">
-            <h2>最近提交</h2>
+            <h2 id="history-title">最近提交</h2>
             <ul id="history"></ul>
           </div>
         </section>

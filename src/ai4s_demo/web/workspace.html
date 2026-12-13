@@ -1,6 +1,6 @@
 <div id="declaration-registration"></div>
 <div id="legacy-workspace" hidden>
-<div id="workflow-empty" class="panel workflow-empty" hidden><h2>还没有工作流草稿</h2><p class="field-hint">新建工作流开始编排，或从回收站恢复历史草稿。</p><button class="button primary" id="manage-empty-workflows">新建或管理工作流</button></div>
+<div id="workflow-empty" class="panel workflow-empty" hidden><h2>还没有工作流草稿</h2><p class="field-hint">新建工作流开始编排，或从回收站恢复历史草稿。</p><button class="button primary" id="manage-empty-workflows">新建或管理工作流</button> <button class="button" id="empty-settings">模型 API 设置</button></div>
 <section id="workflow-content" class="ai-workspace" aria-label="AI 辅助生成工作流">
   <div class="ai-toolbar">
     <div class="ai-toolbar-summary"><span class="pill">配置原型</span><span class="field-hint">草稿自动保存 · 网页执行未接通</span></div>
@@ -132,7 +132,7 @@
       <div class="conversation" id="conversation" role="log" aria-label="接入对话">
       </div>
       <div id="agent-pending" class="pending-status" role="status" hidden>
-        正在等待 DeepSeek 返回，请稍候…
+        正在等待模型返回，请稍候…
       </div>
       <form class="composer" id="chat-form">
         <textarea id="chat-input" aria-label="向助手提出要求" rows="2" placeholder="输入问题或修改要求…"></textarea>
@@ -194,77 +194,6 @@
     </section>
   </div>
 </section>
-<dialog class="modal" id="settings-dialog" aria-labelledby="settings-title">
-  <div class="modal-head">
-    <h2 id="settings-title">
-      模型 API 设置
-    </h2>
-    <button class="icon-button" data-close="settings-dialog" aria-label="关闭 API 设置">
-      ×
-    </button>
-  </div>
-  <form id="settings-form">
-    <div class="modal-body">
-      <p class="scope-intro">
-        连接 DeepSeek，让助手读取说明并配置工作流。
-      </p>
-      <div class="fields">
-        <label class="field">
-          <span class="field-label">
-            服务商
-          </span>
-          <input value="DeepSeek" readonly>
-        </label>
-        <label class="field">
-          <span class="field-label">
-            API 地址
-          </span>
-          <input value="https://api.deepseek.com" readonly>
-        </label>
-      </div>
-      <label class="field spaced">
-        <span class="field-label">
-          模型名称
-        </span>
-        <input id="model-name" required maxlength="120" value="deepseek-flash" list="deepseek-models">
-        <datalist id="deepseek-models">
-          <option value="deepseek-flash">
-          </option>
-          <option value="deepseek-v4-pro">
-          </option>
-        </datalist>
-      </label>
-      <label class="field spaced">
-        <span class="field-label">
-          API key
-          <span id="key-state" class="muted">
-            未配置
-          </span>
-        </span>
-        <input id="api-key" type="password" autocomplete="new-password" placeholder="输入密钥；留空保留已保存密钥" maxlength="512">
-      </label>
-      <label class="checkbox-label">
-        <input id="remove-key" type="checkbox">
-        删除已保存密钥
-      </label>
-      <p class="field-hint">
-        密钥仅保存在当前服务端的私有配置文件；不会写入工作流、导出内容或浏览器本地存储。思考模式关闭以便快速完成配置。
-      </p>
-      <p id="settings-result" class="inline-result" role="status">
-      </p>
-      <p id="settings-error" class="inline-error" role="alert" hidden>
-      </p>
-    </div>
-    <div class="modal-foot">
-      <button type="button" class="button" id="test-api">
-        测试已保存配置
-      </button>
-      <button type="submit" class="button primary">
-        保存设置
-      </button>
-    </div>
-  </form>
-</dialog>
 <dialog class="modal" id="import-dialog" aria-labelledby="import-title">
   <div class="modal-head">
     <h2 id="import-title">
@@ -614,3 +543,42 @@
 </div>
 
 </div>
+<dialog class="modal" id="settings-dialog" aria-labelledby="settings-title">
+  <div class="modal-head">
+    <h2 id="settings-title">模型 API 设置</h2>
+    <button class="icon-button" id="settings-close" type="button" aria-label="关闭 API 设置">×</button>
+  </div>
+  <form id="settings-form">
+    <div class="modal-body">
+      <p class="scope-intro">保存后，工作流、登记和实验助手将共用所选服务商。</p>
+      <label class="field">
+        <span class="field-label">服务商</span>
+        <select id="model-provider" required></select>
+      </label>
+      <label class="field spaced">
+        <span class="field-label">API 地址</span>
+        <input id="model-url" readonly>
+      </label>
+      <label class="field spaced">
+        <span class="field-label">模型名称</span>
+        <input id="model-name" required maxlength="120" list="model-options" aria-describedby="model-hint">
+        <datalist id="model-options"></datalist>
+      </label>
+      <p class="field-hint" id="model-hint"></p>
+      <label class="field spaced">
+        <span class="field-label">API Key <span id="key-state" class="muted"></span></span>
+        <input id="api-key" type="password" autocomplete="new-password" placeholder="留空保留此服务商的密钥" maxlength="512">
+      </label>
+      <label class="checkbox-label">
+        <input id="remove-key" type="checkbox">清除此服务商的密钥
+      </label>
+      <p class="field-hint">密钥仅存于服务端，各服务商独立保存。测试会调用已保存的模型，可能产生费用。</p>
+      <p id="settings-result" class="inline-result" role="status"></p>
+      <p id="settings-error" class="inline-error" role="alert" hidden></p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="button" id="test-api">测试已保存配置</button>
+      <button type="submit" class="button primary" id="save-settings">保存设置</button>
+    </div>
+  </form>
+</dialog>

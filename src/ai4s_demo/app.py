@@ -151,7 +151,8 @@ def create_app(data_dir=None, *, gateway_factory=AgentGateway):
 
     @app.post("/api/declaration-drafts/{draft_id}/messages")
     async def declaration_message(draft_id: str, request: DeclarationChat):
-        return await declaration_agent.chat(draft_id, request)
+        with settings.snapshot():
+            return await declaration_agent.chat(draft_id, request)
 
     @app.get("/api/settings/model")
     def get_settings():
@@ -162,8 +163,12 @@ def create_app(data_dir=None, *, gateway_factory=AgentGateway):
         return settings.update(request)
 
     @app.post("/api/settings/model/test")
-    async def test_settings():
-        return await gateway.test_connection()
+    async def test_settings(provider: str | None = None, model: str | None = None):
+        with settings.snapshot() as current:
+            if ((provider and provider != current.get("provider")) or
+                    (model and model != current["model"])):
+                raise Problem(409, "模型设置已变化，请重新打开设置后再测试")
+            return await gateway.test_connection()
 
     @app.get("/api/workflows")
     def list_workflows(deleted: bool = False):
@@ -219,7 +224,8 @@ def create_app(data_dir=None, *, gateway_factory=AgentGateway):
 
     @app.post("/api/workflows/{workflow_id}/messages")
     async def messages(workflow_id: str, request: ChatRequest):
-        return await gateway.chat(workflow_id, request)
+        with settings.snapshot():
+            return await gateway.chat(workflow_id, request)
 
     @app.post("/api/workflows/{workflow_id}/import-preview")
     async def import_preview(workflow_id: str, request: ImportRequest):

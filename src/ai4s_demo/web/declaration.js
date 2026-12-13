@@ -3,15 +3,14 @@ import { renderMessage } from "./message.js";
 
 export async function mountDeclaration(
   container,
-  { draftId, taskId, version, readOnly = false, onBack } = {},
+  { draftId, taskId, version, readOnly = false, onBack, openSettings } = {},
 ) {
   const signal = new AbortController();
   const $ = (id) => container.querySelector("#dp-" + id);
   let state,
     reference,
     busy = false,
-    dirty = false,
-    settings;
+    dirty = false;
   let activeSection = "inputs";
   let editingItem;
   const groupLabels = { inference: "推理参数", filter: "筛选参数" };
@@ -58,7 +57,7 @@ export async function mountDeclaration(
       <dialog class="modal small-modal" id="dp-item-dialog" aria-labelledby="dp-item-title"><div class="modal-head"><h2 id="dp-item-title">填写定义</h2><button class="declaration-icon-button" id="dp-item-close" type="button" aria-label="关闭定义编辑">×</button></div><form id="dp-item-form" novalidate><div class="modal-body"><p id="dp-item-path" class="field-hint"></p><p class="field-hint">填写此项的接口定义；实验输入文件和具体参数值在实验页设置。</p><div id="dp-item-fields"></div><p id="dp-item-error" class="inline-error" role="alert" hidden></p><button class="button soft" id="dp-item-reference" type="button">使用此项已核实定义</button></div><div class="modal-foot"><button class="button" id="dp-item-cancel" type="button">取消</button><button class="button primary" type="submit">预览此项修改</button></div></form></dialog>
       <dialog class="modal" id="dp-confirm" aria-labelledby="dp-confirm-title"><div class="modal-head"><h2 id="dp-confirm-title">核对声明修改</h2></div><div class="modal-body"><p>以下修改尚未写入。确认后整批保存到编辑草稿。</p><p id="dp-evidence" class="field-hint"></p><div id="dp-diff"></div></div><div class="modal-foot"><button class="button" id="dp-cancel">取消修改</button><button class="button primary" id="dp-apply">确认并写入</button></div></dialog>
       <dialog class="modal small-modal" id="dp-discard" aria-labelledby="dp-discard-title"><div class="modal-head"><h2 id="dp-discard-title">读取保存版本？</h2></div><div class="modal-body"><p>尚未确认的表单和 JSON 编辑会被放弃，已保存的声明保持不变。</p></div><div class="modal-foot"><button class="button" id="dp-discard-cancel">继续编辑</button><button class="button primary" id="dp-discard-apply">放弃编辑并读取</button></div></dialog>
-      <dialog class="modal small-modal" id="dp-settings-dialog" aria-labelledby="dp-settings-title"><div class="modal-head"><h2 id="dp-settings-title">模型 API 设置</h2><button class="button" id="dp-settings-close">关闭</button></div><form id="dp-settings-form"><div class="modal-body"><label class="field"><span>DeepSeek 模型名</span><input id="dp-model" required></label><label class="field"><span>API key（仅存服务端，留空保留）</span><input type="password" id="dp-key" autocomplete="off"></label><p id="dp-key-info"></p><p id="dp-settings-error" class="inline-error" role="alert"></p></div><div class="modal-foot"><button class="button primary">保存 API 设置</button></div></form></dialog>
+
     </section>`;
   const listen = (element, event, fn) =>
     element.addEventListener(event, fn, { signal: signal.signal });
@@ -692,43 +691,12 @@ export async function mountDeclaration(
       showProposal(proposal);
     }),
   );
-  async function loadSettings() {
-    settings = await api("/api/settings/model");
-    $("api").textContent =
-      settings.model + " · " + (settings.has_key ? "已配置" : "未配置");
+  function showSettings(settings) {
+    $("api").textContent = settings.label + " · " +
+      (settings.has_key ? settings.model : "未配置");
   }
-  listen($("settings"), "click", () =>
-    run(async () => {
-      await loadSettings();
-      $("model").value = settings.model;
-      $("key").value = "";
-      $("key-info").textContent = settings.has_key
-        ? "已有密钥，留空将保留。"
-        : "尚未配置密钥。";
-      $("settings-error").textContent = "";
-      $("settings-dialog").showModal();
-    }),
-  );
-  listen($("settings-close"), "click", () => {
-    $("key").value = "";
-    $("settings-dialog").close();
-  });
-  listen($("settings-form"), "submit", (e) => {
-    e.preventDefault();
-    run(async () => {
-      const body = { model: $("model").value };
-      if ($("key").value.trim()) body.api_key = $("key").value.trim();
-      try {
-        await post("/api/settings/model", body);
-        $("key").value = "";
-        await loadSettings();
-        $("settings-dialog").close();
-      } catch (e) {
-        $("key").value = "";
-        $("settings-error").textContent = e.message;
-      }
-    });
-  });
+  listen(window, "ai4s:model-settings", (event) => showSettings(event.detail));
+  listen($("settings"), "click", () => run(() => openSettings(showSettings)));
   listen($("back"), "click", () =>
     run(async () => {
       requireSaved();
@@ -751,7 +719,7 @@ export async function mountDeclaration(
   } else {
     if (!draftId) throw new Error("请从任务注册中心选择或新建编辑草稿。");
     await acceptFromServer(draftId);
-    await loadSettings();
+    showSettings(await api("/api/settings/model"));
   }
   disabled(false);
   return {

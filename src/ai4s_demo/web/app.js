@@ -1,3 +1,4 @@
+import { createModelDialog } from './model-settings.js';
 import { api, post, operationId, escapeHTML as esc, download } from './api.js';
 import { renderMessage } from './message.js';
 import { createGraph } from './graph.js';
@@ -19,7 +20,8 @@ export async function mountAssistant(host, { onApply, onExperiment, view = 'edit
     root.prepend(stylesheet);
     await stylesLoaded;
     const $ = id => root.getElementById(id);
-    if (view === 'registry') return mountTaskRegistry($('declaration-registration'));
+    const openSettings = createModelDialog(root);
+    if (view === 'registry') return mountTaskRegistry($('declaration-registration'), openSettings);
     $('declaration-registration').hidden = true;
     $('legacy-workspace').hidden = false;
     const graph = createGraph(root, { onMove: (node_id, position) => saveGraphOperations([{ type: 'move_node', node_id, ...position }]), onError: showError });
@@ -501,33 +503,10 @@ export async function mountAssistant(host, { onApply, onExperiment, view = 'edit
         $('request-info').textContent = currentRequest.stale ? '此请求已过期：工作流有后续修改，请重新检查、登记和生成。' : `基于登记快照 r${currentRequest.workflow_revision}，生成时工作流 r${currentRequest.generated_at_revision}。未提交；AiiDA 适配层未接通。`;
         $('request-issues').innerHTML = issuesHTML('不能提交的原因', currentRequest.blocking_issues, 'info');
     }
-    async function loadSettings() {
-        settings = await api('/api/settings/model');
-        $('api-status').textContent = settings.has_key ? '已配置' : '未配置';
-        $('sidebar-api').textContent = settings.has_key ? `${settings.model} · 已配置` : '尚未保存 API key';
-    }
-    async function openSettings() {
-        await run(async () => {
-            await loadSettings();
-            $('model-name').value = settings.model;
-            $('api-key').value = '';
-            $('remove-key').checked = false;
-            $('key-state').textContent = settings.has_key ? '已配置（不回显）' : '未配置';
-            $('settings-result').textContent = '';
-            $('settings-error').hidden = true;
-            $('settings-dialog').showModal();
-        });
-    }
-    async function saveSettings(e) {
-        e.preventDefault();
-        await run(async () => {
-            await post('/api/settings/model', { model: $('model-name').value.trim(), api_key: $('api-key').value || null, remove_key: $('remove-key').checked });
-            $('api-key').value = '';
-            $('remove-key').checked = false;
-            await loadSettings();
-            $('key-state').textContent = settings.has_key ? '已配置（不回显）' : '未配置';
-            $('settings-result').textContent = '设置已保存。可点击「测试已保存配置」验证真实连接。';
-        }, 'settings-error');
+    function showSettings(config) {
+        settings = config;
+        $('api-status').textContent = config.has_key ? config.label : '未配置';
+        $('sidebar-api').textContent = config.has_key ? `${config.label} · ${config.model} · 已配置` : '尚未保存 API Key';
     }
     function clearWorkflow() {
         state = null;
@@ -562,16 +541,10 @@ export async function mountAssistant(host, { onApply, onExperiment, view = 'edit
                 render();
             }
         }));
-        $('top-settings').addEventListener('click', openSettings);
-        $('settings-form').addEventListener('submit', saveSettings);
-        $('test-api').addEventListener('click', () => run(async () => {
-            if ($('api-key').value) {
-                throw new Error('请先保存新密钥，再测试。');
-            }
-            $('settings-result').textContent = '正在验证真实 DeepSeek 连接与结构化工具返回…';
-            const result = await post('/api/settings/model/test');
-            $('settings-result').textContent = `${result.message} · ${result.usage.model} · ${result.usage.elapsed_seconds}s`;
-        }, 'settings-error'));
+        window.addEventListener('ai4s:model-settings', event => showSettings(event.detail), { signal: lifecycle.signal });
+        for (const id of ['top-settings', 'empty-settings']) {
+            $(id).addEventListener('click', () => run(() => openSettings(showSettings)));
+        }
         $('refresh-button').addEventListener('click', () => run(async () => {
             if (await discardOK()) {
                 await openWorkflow(state.draft.id);
@@ -759,7 +732,7 @@ export async function mountAssistant(host, { onApply, onExperiment, view = 'edit
                 throw new Error('资料上限 40000 字符');
             }
             $('source-text').value = text;
-            $('source-file-name').textContent = `${file.name} · 识别时发送给 DeepSeek`;
+            $('source-file-name').textContent = `${file.name} · 识别时发送给 ${settings.label}`;
             invalidatePreview();
         }, 'import-error'));
         $('register-button').addEventListener('click', () => run(() => registerNodes([selected])));
@@ -845,7 +818,7 @@ export async function mountAssistant(host, { onApply, onExperiment, view = 'edit
         $('add-model').innerHTML = choices(modelOptions, 'proteinmpnn');
         $('import-model').innerHTML = choices(modelOptions, 'proteinmpnn');
         setupEvents();
-        await loadSettings();
+        showSettings(await api('/api/settings/model'));
         const list = await api('/api/workflows');
         const saved = localStorage.getItem('ai4s-demo-workflow-id');
         const id = list.workflows.some(w => w.id === saved) ? saved : list.workflows[0]?.id;

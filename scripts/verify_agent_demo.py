@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in live DeepSeek acceptance against a running local demo (incurs API use)."""
+"""Opt-in live model acceptance against a running local demo (incurs API use)."""
 
 import argparse
 import json
@@ -44,7 +44,7 @@ def main():
 
         report["provider_config"] = client.get("/api/settings/model").json()
         connected = post("/api/settings/model/test")
-        check("真实 DeepSeek 连接与结构化返回", connected["ok"], usage=connected["usage"])
+        check("真实模型连接与结构化返回", connected["ok"], usage=connected["usage"])
         state = post("/api/workflows", {"name": "真实 API 验收（独立测试工作流）", "template": "protein"})
         wid = state["draft"]["id"]
         report["workflow_id"] = wid

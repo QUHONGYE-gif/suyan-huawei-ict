@@ -11,6 +11,9 @@ dependencies = [
   "python-dotenv>=1,<2",
 ]
 
+[project.optional-dependencies]
+cloud = ["psycopg[binary]>=3.2,<4", "redis>=5,<8", "esdk-obs-python>=3.24.6,<4"]
+
 [dependency-groups]
 dev = ["pytest>=8,<10", "httpx>=0.28,<1"]
 

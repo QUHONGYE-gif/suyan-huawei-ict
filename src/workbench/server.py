@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from xmlrpc.client import Error as PyMOLError
 
+from . import cloud, cloud_engine
 from .storage import ConflictError, SnapshotStore
 from .pymol import PyMOLSession
 
@@ -176,24 +177,54 @@ class DemoHandler(SimpleHTTPRequestHandler):
         if self.headers.get("Transfer-Encoding") or not 0 <= length <= MAX_BODY:
             self.close_connection = True
             return self.reply(413, {"error": "Engine request exceeds 2 MiB"})
-        connection = http.client.HTTPConnection("127.0.0.1", int(os.environ.get("AI4S_ENGINE_PORT", "3003")), timeout=30)
+        services = self.server.cloud
+        if self.path == "/api/engine/access" and self.command == "GET":
+            return self.reply(200, {"cloud": services is not None})
         try:
-            connection.request(self.command, self.path, self.rfile.read(length) if length else None,
-                               {"Content-Type": self.headers.get("Content-Type", "application/json")})
-            response = connection.getresponse()
-            body = response.read()
+            if services:
+                services.authorize(self.headers.get("Authorization", ""))
+                if self.command not in ("GET", "POST"):
+                    raise cloud.CloudError(405, "不支持此方法")
+                status, payload = cloud_engine.route(
+                    services, self.fetch_engine, self.command, self.path, self.rfile.read(length))
+                if not isinstance(payload, bytes):
+                    return self.reply(status, payload)
+                headers = {"content-type": "application/octet-stream", "content-disposition": "attachment"}
+            else:
+                status, headers, payload = self.fetch_engine(self.command, self.path, self.rfile.read(length))
+        except cloud.CloudError as exc:
+            return self.reply(exc.status, {"error": str(exc)})
         except (OSError, http.client.HTTPException):
-            return self.reply(503, {"error": "真实引擎暂不可用，请稍后重试"})
-        finally:
-            connection.close()
-        self.send_response(response.status)
-        for key, value in response.getheaders():
-            if key.lower() in {"content-type", "content-disposition"}:
+            return self.reply(503, {"error": "引擎或存储服务暂不可用，请稍后重试"})
+        except Exception:
+            if not services:
+                raise
+            return self.reply(503, {"error": "云服务访问失败，请检查连接与权限"})
+        self.send_response(status)
+        for key, value in headers.items():
+            if key in {"content-type", "content-disposition"}:
                 self.send_header(key, value)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         if self.command != "HEAD":
-            self.wfile.write(body)
+            self.wfile.write(payload)
+
+    def fetch_engine(self, method, path, body=b""):
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", int(os.environ.get("AI4S_ENGINE_PORT", "3003")), timeout=30)
+        try:
+            connection.request(method, path, body or None, {"Content-Type": "application/json"})
+            response = connection.getresponse()
+            headers = {k.lower(): v for k, v in response.getheaders()}
+            if self.server.cloud:
+                data = response.read(cloud.MAX_ARTIFACT + 1)
+                if len(data) > cloud.MAX_ARTIFACT:
+                    raise cloud.CloudError(413, "引擎响应超过 32 MiB")
+            else:
+                data = response.read()
+            return response.status, headers, data
+        finally:
+            connection.close()
 
     def proxy_agent(self):
         """Forward only the fixed Agent service; preserve the browser's Host/Origin."""
@@ -244,6 +275,16 @@ class DemoHandler(SimpleHTTPRequestHandler):
         super().log_message(format, *args)
 
 
+class WorkbenchServer(ThreadingHTTPServer):
+    cloud = None
+
+    def server_close(self):
+        super().server_close()
+        if self.cloud:
+            self.cloud.close()
+            self.cloud = None
+
+
 def create_server(host="127.0.0.1", port=3000, data_dir=None, agent_port=3002):
     fixtures = json.loads(
         (ROOT / "configs/workbench-demo.json").read_text(encoding="utf-8")
@@ -253,7 +294,13 @@ def create_server(host="127.0.0.1", port=3000, data_dir=None, agent_port=3002):
         DemoHandler, store=store, fixtures=fixtures, directory=ROOT / "web/demo",
         pymol=PyMOLSession(store.directory.parent / "pymol-inputs"), agent_port=agent_port
     )
-    return ThreadingHTTPServer((host, port), handler)
+    server = WorkbenchServer((host, port), handler)
+    try:
+        server.cloud = cloud.from_environment()
+    except Exception:
+        server.server_close()
+        raise
+    return server
 
 
 def main():

@@ -3569,7 +3569,7 @@ ${esc(policyDraft.description)}</textarea
   };
   const showAbout = function () {
     openModal(
-      '研序 · 本地模拟体验',
+      '溯研 · 本地模拟体验',
       /* HTML */ `<h3>完整使用路径</h3>
         <p>
           选择流程 → 创建实验 → 检查个人与团队候选 → 选择复用、重算或等待 → 模拟运行 → 实验详情 →
@@ -3577,7 +3577,8 @@ ${esc(policyDraft.description)}</textarea
         </p>
         <h3>当前模拟边界</h3>
         <p>
-          工作流、成员共享、成本和 ChimeraX 会话仍为模拟，不执行登记的模型命令或调用 AI。
+          模拟实验、成员共享、成本和 ChimeraX 会话使用演示数据。模拟运行不会启动科研计算。
+          助手对话、资料识别和连接测试会调用已配置的模型服务，可能产生费用。
           PyMOL 页面提供真实结构查看，可加载本人选择的 PDB 或 mmCIF 文件。工作流下载仍为模拟 JSON。
         </p>
         <h3>保存与恢复</h3>
@@ -4260,7 +4261,7 @@ ${esc(policyDraft.description)}</textarea
     $('#main').innerHTML =
       html +
       /* HTML */ `<footer class="footnote">
-          <span>研序 / AI4S 工作台</span
+          <span>溯研 / AI4S 工作台</span
           ><span
             >${storageOK ? '浏览器备份可用' : '浏览器备份受限'} ·
             <span id="persistence-status">${esc(DemoAPI.statusLabel())}</span> ·

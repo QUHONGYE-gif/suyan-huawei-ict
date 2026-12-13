@@ -2,7 +2,7 @@ import { api, post, operationId, escapeHTML as esc } from "./api.js";
 import { mountDeclaration } from "./declaration.js";
 
 // Lists and editors share the existing declaration API. This never publishes a task.
-export async function mountTaskRegistry(host) {
+export async function mountTaskRegistry(host, openSettings) {
   let editor;
   let catalog;
   let drafts;
@@ -53,6 +53,7 @@ export async function mountTaskRegistry(host) {
     try {
       editor = await mountDeclaration(editorHost, {
         ...options,
+        openSettings,
         onBack: async () => {
           editor?.destroy();
           editorHost.hidden = true;

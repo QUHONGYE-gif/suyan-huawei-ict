@@ -9,11 +9,13 @@ from dataclasses import dataclass, field
 from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.deepseek import DeepSeekProvider
+from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.usage import UsageLimits
 
 from .catalog import CATALOG, knowledge
 from .models import AgentDecision, ChangeAudit, ChangeRequest, ImportDecision, Operation
 from .service import fingerprint, node, now, uid
+from .settings import PROVIDERS
 from .storage import Problem
 
 SYSTEM = """你是 AI4S 工作流接入助手，用简体中文简洁沟通。
@@ -49,6 +51,12 @@ class Context:
     rejected_proposals: list = field(default_factory=list)
 
 
+class MaaSProvider(OpenAIProvider):
+    @property
+    def name(self) -> str:
+        return "maas"
+
+
 class AgentGateway:
     def __init__(self, settings, service):
         self.settings, self.service = settings, service
@@ -56,9 +64,17 @@ class AgentGateway:
 
     def _model(self):
         config = self.settings.private()
+        name = config.get("provider", "deepseek")
+        spec = PROVIDERS[name]
         if not config.get("api_key"):
-            raise Problem(503, "请先在「模型 API 设置」中保存 DeepSeek 密钥，再测试连接")
-        return OpenAIChatModel(config["model"], provider=DeepSeekProvider(api_key=config["api_key"]))
+            raise Problem(503, f"请先在「模型 API 设置」中保存{spec['label']} 密钥")
+        if name == "maas":
+            provider = MaaSProvider(base_url=spec["base_url"], api_key=config["api_key"])
+            options = {"extra_body": {"chat_template_kwargs": {"thinking": False}}}
+        else:
+            provider = DeepSeekProvider(api_key=config["api_key"])
+            options = {"parallel_tool_calls": False, "extra_body": {"thinking": {"type": "disabled"}}}
+        return OpenAIChatModel(config["model"], provider=provider, settings=options)
 
     async def _run(self, agent, prompt, *, deps=None, requests=6):
         started = time.monotonic()
@@ -68,7 +84,7 @@ class AgentGateway:
                     result = await agent.run(prompt, deps=deps,
                                              usage_limits=UsageLimits(request_limit=requests, tool_calls_limit=12))
             usage = result.usage
-            return result.output, {"provider": "deepseek", "model": agent.model.model_name,
+            return result.output, {"provider": agent.model.system, "model": agent.model.model_name,
                                    "requests": usage.requests, "input_tokens": usage.input_tokens,
                                    "output_tokens": usage.output_tokens,
                                    "elapsed_seconds": round(time.monotonic() - started, 3)}
@@ -77,19 +93,21 @@ class AgentGateway:
         except Exception as exc:
             # Provider errors may echo request contents. Never send repr/str(exc)
             # to clients or log credentials. Return only a coarse failure kind.
-            raise Problem(502, "DeepSeek 调用失败，请检查密钥、余额、模型名和网络后重试",
+            raise Problem(502, "模型调用失败，请检查密钥、余额、模型名和网络后重试",
                           details={"error_type": type(exc).__name__}) from None
 
     def _settings(self):
-        return {"timeout": 35, "max_retries": 0, "max_tokens": 3000,
-                "parallel_tool_calls": False, "extra_body": {"thinking": {"type": "disabled"}}}
+        return {"timeout": 35, "max_retries": 0, "max_tokens": 3000}
 
     async def test_connection(self):
         agent = Agent(self._model(), output_type=ToolOutput(AgentDecision, strict=False),
                       instructions="只返回 intent=answer, reply=连接测试成功, operations=[], needs_confirmation=false。不要调用其他工具。",
                       model_settings=self._settings(), retries=1)
         decision, usage = await self._run(agent, "测试结构化工具返回。", requests=2)
-        return {"ok": decision.intent == "answer", "message": "DeepSeek 连接与结构化返回成功", "usage": usage}
+        if decision.intent != "answer" or decision.operations or decision.needs_confirmation:
+            raise Problem(502, "模型返回的内容不符合连接测试要求")
+        label = PROVIDERS[usage["provider"]]["label"]
+        return {"ok": True, "message": f"{label} 连接与结构化返回成功", "usage": usage}
 
     async def extract(self, workflow_id, request):
         agent = Agent(self._model(), output_type=ToolOutput(ImportDecision, strict=False), retries=1,
@@ -197,7 +215,8 @@ reason 给用户简短具体原因，拒绝时说明没有保存，需补充或�
         prompt = {"workflow": state["draft"], "checks": state["checks"], "selected_node_id": request.selected_node_id,
                   "selected_documentation": knowledge(selected["model_id"]) if selected else None,
                   "model_definitions": CATALOG, "history": history, "user_message": request.message,
-                  "runtime_llm": {"provider": "DeepSeek", "model": self.settings.public()["model"]}}
+                  "runtime_llm": {"provider": PROVIDERS.get(agent.model.system, {}).get("label", agent.model.system),
+                                  "model": agent.model.model_name}}
         decision, usage = await self._run(agent, json.dumps(prompt, ensure_ascii=False), deps=ctx)
         ambiguity = self._ambiguity_reason(state, request, decision.operations)
         if ctx.rejected_proposals:
