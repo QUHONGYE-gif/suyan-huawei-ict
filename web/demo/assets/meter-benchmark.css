@@ -1,0 +1,93 @@
+/* Keep the extra navigation item reachable on short desktop screens. */
+@media (min-width:701px) {
+  .sidebar { overflow-y:auto }
+  .sidebar > * { flex-shrink:0 }
+}
+#meter-benchmark { font-variant-numeric:tabular-nums }
+#meter-benchmark .btn { text-decoration:none; color:var(--accent-600); flex:none }
+#meter-benchmark .pill { vertical-align:middle; margin-left:8px }
+#meter-benchmark :is(h2,h3) { margin:0; font-size:var(--text-base); font-weight:600 }
+#meter-benchmark summary { cursor:pointer; color:var(--accent-600); font-weight:500 }
+.meter-stats {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  padding:16px 0;
+  margin-bottom:16px;
+  color:var(--muted);
+}
+.meter-stats div { padding:0 24px; border-left:1px solid var(--line) }
+.meter-stats div:first-child { border-left:none }
+.meter-stats span { display:block }
+.meter-stats b { font-size:var(--text-2xl); color:var(--ink); margin-right:4px }
+.meter-tabs { display:flex; padding:0 24px; gap:24px; border-bottom:1px solid var(--line) }
+.meter-tabs button {
+  padding:16px 0;
+  background:none;
+  color:var(--muted);
+  border:0;
+  border-bottom:2px solid transparent;
+}
+.meter-tabs button[aria-pressed=true] { color:var(--accent-600); border-color:var(--accent); font-weight:600 }
+.meter-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(320px,32%) }
+.meter-graph,.meter-decision,.meter-cost { min-width:0; padding:24px }
+.meter-decision { background:var(--gray-25); border-left:1px solid var(--line) }
+.meter-line { display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:space-between }
+.meter-graph .meter-line span,.meter-columns,.meter-id { font-size:var(--text-xs); color:var(--muted) }
+.meter-row {
+  display:grid;
+  grid-template-columns:64px minmax(0,1fr) 72px 64px 64px;
+  gap:8px;
+  align-items:center;
+  padding:8px 12px;
+  width:100%;
+  min-height:40px;
+  background:none;
+  border:0;
+  border-radius:var(--radius-md);
+  text-align:right;
+}
+.meter-row span:first-child { text-align:left }
+button.meter-row { color:var(--ink) }
+button.meter-row:hover { background:var(--gray-50) }
+button.meter-row[aria-pressed=true] { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent) }
+.meter-columns { margin:8px 0 4px }
+.meter-columns span:is(:nth-child(3),:nth-child(4))::before {
+  content:"";
+  display:inline-block;
+  width:8px;
+  height:8px;
+  margin-right:4px;
+  border-radius:var(--radius-xs);
+  background:var(--accent);
+}
+.meter-bars { display:grid; gap:4px; background:linear-gradient(to right, var(--line) 1px,transparent 1px) 0 0/25% 100% }
+.meter-bars i { height:8px; background:var(--accent); border-radius:0 var(--radius-sm) var(--radius-sm) 0 }
+.meter-columns span:nth-child(4)::before,.meter-bars i+i { background:var(--green-500) }
+.meter-slower { color:var(--sand-700) }
+.meter-faster { color:var(--green-700) }
+.meter-note { margin:16px 0 0; padding:12px 16px; background:var(--gray-50); border-radius:var(--radius-lg) }
+.meter-decision p,.meter-cost p { color:var(--gray-700); margin:12px 0 16px }
+.meter-decision dl { border-block:1px solid var(--line); padding:8px 0 }
+.meter-decision dl div { display:flex; justify-content:space-between; gap:8px; padding:4px 0 }
+.meter-decision dt { color:var(--muted) }
+.meter-decision dd { text-align:right; margin:0 }
+.meter-id { margin:12px 0; overflow-wrap:anywhere }
+.meter-id code { display:block; color:var(--gray-800); font-family:var(--font-mono); margin-top:4px }
+.meter-decision ol { padding-left:24px }
+.meter-decision li b { float:right; font-weight:500 }
+.meter-cost { margin-top:16px }
+@media(max-width:1080px) {
+  .meter-grid { grid-template-columns:1fr }
+  .meter-decision { border:0; border-top:1px solid var(--line) }
+}
+@media(max-width:700px) {
+  .meter-stats { grid-template-columns:1fr 1fr; row-gap:12px }
+  .meter-stats div { padding:0 16px }
+  .meter-stats div:nth-child(odd) { border:0 }
+  .meter-graph,.meter-decision,.meter-cost { padding:16px }
+  .meter-tabs { padding:0 12px; gap:16px; justify-content:space-between }
+  .meter-row { padding:8px 4px; font-size:var(--text-xs); gap:4px; grid-template-columns:48px minmax(0,1fr) 60px 48px 48px }
+  .meter-row span:nth-child(2) { font-size:0 }
+  .meter-row[aria-pressed=true] span:first-child { padding-left:4px }
+  .meter-columns span:is(:nth-child(3),:nth-child(4))::before { margin-right:2px }
+}

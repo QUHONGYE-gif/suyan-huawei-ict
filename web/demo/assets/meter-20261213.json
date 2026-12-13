@@ -1,0 +1,1855 @@
+{
+  "started": "2026-12-13T05:26:31.346315+00:00",
+  "python": "3.12.3",
+  "system": "Linux",
+  "script_sha256": "7ba9f111acceb6ac0cf19a53a6c7045d988dd7d31820573a8e944fd2a4456f54",
+  "adapter_sha256": "dcec9ae335ed230de034ebe13d116941a49669e97a65303faf92197b0df3fa4b",
+  "seed": 20261213,
+  "meters": 128,
+  "intervals": 2048,
+  "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+  "input_bytes": 2302869,
+  "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+  "publish": {
+    "events": [
+      "sum_wh"
+    ],
+    "receipt": {
+      "sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+      "bytes": 1793
+    },
+    "redis_running": true,
+    "redis_cleared": true,
+    "wall_ms": 315.22209
+  },
+  "pairs": [
+    {
+      "scenario": "replay",
+      "trial": 1,
+      "k": 5,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 108.875566,
+        "cpu_ms": 108.859488,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 50.276924,
+        "cpu_ms": 10.943905,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "replay",
+      "trial": 2,
+      "k": 5,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "policy",
+        "full"
+      ],
+      "policy": {
+        "wall_ms": 38.530167,
+        "cpu_ms": 11.070482,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "full": {
+        "wall_ms": 104.322013,
+        "cpu_ms": 104.316922,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "replay",
+      "trial": 3,
+      "k": 5,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 104.785554,
+        "cpu_ms": 104.773678,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 33.598275,
+        "cpu_ms": 10.178862,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "replay",
+      "trial": 4,
+      "k": 5,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "policy",
+        "full"
+      ],
+      "policy": {
+        "wall_ms": 34.064307,
+        "cpu_ms": 10.071322,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "full": {
+        "wall_ms": 103.88053,
+        "cpu_ms": 103.860786,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "replay",
+      "trial": 5,
+      "k": 5,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 105.378871,
+        "cpu_ms": 105.36166,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 41.170545,
+        "cpu_ms": 10.272424,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "replay",
+      "trial": 6,
+      "k": 5,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "policy",
+        "full"
+      ],
+      "policy": {
+        "wall_ms": 35.563557,
+        "cpu_ms": 10.404488,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "full": {
+        "wall_ms": 104.359292,
+        "cpu_ms": 104.331134,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "replay",
+      "trial": 7,
+      "k": 5,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 106.278863,
+        "cpu_ms": 106.247029,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 39.61246,
+        "cpu_ms": 10.4848,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "replay",
+      "trial": 8,
+      "k": 5,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "policy",
+        "full"
+      ],
+      "policy": {
+        "wall_ms": 37.838168,
+        "cpu_ms": 14.330057,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "full": {
+        "wall_ms": 104.11672,
+        "cpu_ms": 104.093021,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "rerank",
+      "trial": 1,
+      "k": 10,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 106.505008,
+        "cpu_ms": 106.491961,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 40.466549,
+        "cpu_ms": 10.288351,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "rerank",
+      "trial": 2,
+      "k": 10,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "policy",
+        "full"
+      ],
+      "policy": {
+        "wall_ms": 256.937907,
+        "cpu_ms": 11.146373,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "full": {
+        "wall_ms": 105.533813,
+        "cpu_ms": 105.529555,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "rerank",
+      "trial": 3,
+      "k": 10,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 109.844732,
+        "cpu_ms": 109.828842,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 181.718494,
+        "cpu_ms": 10.655271,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "rerank",
+      "trial": 4,
+      "k": 10,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "policy",
+        "full"
+      ],
+      "policy": {
+        "wall_ms": 42.962745,
+        "cpu_ms": 10.783325,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "full": {
+        "wall_ms": 104.72136,
+        "cpu_ms": 104.717116,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "rerank",
+      "trial": 5,
+      "k": 10,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 112.195436,
+        "cpu_ms": 112.164614,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 26.258336,
+        "cpu_ms": 10.251879,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "rerank",
+      "trial": 6,
+      "k": 10,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "policy",
+        "full"
+      ],
+      "policy": {
+        "wall_ms": 34.886953,
+        "cpu_ms": 9.861924,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "full": {
+        "wall_ms": 113.158218,
+        "cpu_ms": 113.153534,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "rerank",
+      "trial": 7,
+      "k": 10,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 113.773844,
+        "cpu_ms": 113.768946,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 205.490903,
+        "cpu_ms": 11.35102,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "rerank",
+      "trial": 8,
+      "k": 10,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "policy",
+        "full"
+      ],
+      "policy": {
+        "wall_ms": 41.322958,
+        "cpu_ms": 10.914139,
+        "events": [],
+        "reason": "verified_obs",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": "10e14443-29f1-4298-bda7-507917395a37",
+        "reference_match": true
+      },
+      "full": {
+        "wall_ms": 106.897228,
+        "cpu_ms": 106.882197,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "4bdf384745e63b453705553bf5b2037d4a9089ac13cdbc7c11e43e7e3d733fdc",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ],
+          [
+            "M018",
+            525899
+          ],
+          [
+            "M065",
+            525831
+          ],
+          [
+            "M056",
+            525596
+          ],
+          [
+            "M058",
+            524943
+          ],
+          [
+            "M068",
+            524295
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "new_input",
+      "trial": 1,
+      "k": 5,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 105.143389,
+        "cpu_ms": 105.089692,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "f272a262d5ccbb6127319c71af3ef9c68b29064496b47dc654c35c56f3ffc112",
+        "totals_sha256": "110bca078b9489c704873ba9ccb5ddd983ee4f4552bc3448c0a3fca8895cae89",
+        "top_sha256": "0525103a02ee2df6aa91a4aa6ed3ebd422ef03c8e74e0537d3415878e9e2a5c3",
+        "top": [
+          [
+            "M000",
+            1504327
+          ],
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 119.85749,
+        "cpu_ms": 110.373425,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "input_changed",
+        "input_sha256": "f272a262d5ccbb6127319c71af3ef9c68b29064496b47dc654c35c56f3ffc112",
+        "totals_sha256": "110bca078b9489c704873ba9ccb5ddd983ee4f4552bc3448c0a3fca8895cae89",
+        "top_sha256": "0525103a02ee2df6aa91a4aa6ed3ebd422ef03c8e74e0537d3415878e9e2a5c3",
+        "top": [
+          [
+            "M000",
+            1504327
+          ],
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "new_version",
+      "trial": 1,
+      "k": 5,
+      "version": "meter-wh-sum-v2",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 104.088182,
+        "cpu_ms": 104.083882,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 130.953548,
+        "cpu_ms": 112.286557,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "version_changed",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    },
+    {
+      "scenario": "force",
+      "trial": 1,
+      "k": 5,
+      "version": "meter-wh-sum-v1",
+      "order": [
+        "full",
+        "policy"
+      ],
+      "full": {
+        "wall_ms": 103.655252,
+        "cpu_ms": 103.650966,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "policy": {
+        "wall_ms": 104.84038,
+        "cpu_ms": 104.81976,
+        "events": [
+          "sum_wh"
+        ],
+        "reason": "forced",
+        "input_sha256": "4adb1f4d62022b99c4bd5319125552f197323073756054e3cea0f331a0387545",
+        "totals_sha256": "00f2449007ce391be92563b9effbff411fbf83cfb462b03e7fe7317a5e9b95bd",
+        "top_sha256": "f6a6740eb8be49788b6b79746f856e3327e293fa4dbf148e8c9a303386793c91",
+        "top": [
+          [
+            "M057",
+            540128
+          ],
+          [
+            "M009",
+            529400
+          ],
+          [
+            "M003",
+            527680
+          ],
+          [
+            "M019",
+            527499
+          ],
+          [
+            "M043",
+            526158
+          ]
+        ],
+        "source_id": null,
+        "reference_match": true
+      },
+      "ok": true
+    }
+  ],
+  "ended": "2026-12-13T05:26:35.907927+00:00"
+}

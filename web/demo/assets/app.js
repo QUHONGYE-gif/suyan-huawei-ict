@@ -3388,7 +3388,8 @@ ${esc(policyDraft.description)}</textarea
       heading(
         '复用与存储',
         '决定哪些结果直接用、哪些重新算，以及保存哪些数据。',
-        /* HTML */ `<button class="btn primary" data-nav="newpolicy">＋ 新增策略</button>`,
+        /* HTML */ `<button class="btn" data-nav="benchmark">${icon('bars')} 复用实测</button>
+          <button class="btn primary" data-nav="newpolicy">＋ 新增策略</button>`,
       ) +
       /* HTML */ `<div id="reuse-explorer"></div><details class="reuse-policies"><summary>策略配置与对比</summary><p class="small muted policy-intro">用同一组任务，比较不同策略的预计用时。</p>
         <div class="policy-grid">
@@ -3467,6 +3468,7 @@ ${esc(policyDraft.description)}</textarea
       runs: 'experiments',
       catalog: 'catalog',
       policy: 'policy',
+      benchmark: 'benchmark',
       newpolicy: 'policy/new',
       newworkflow: 'workflows/import',
       workfloweditor: 'workflows/editor',
@@ -3492,6 +3494,7 @@ ${esc(policyDraft.description)}</textarea
     else if (seg[0] === 'artifact') page = { ...page, name: 'artifact', id: seg[1] };
     else if (seg[0] === 'experiments') page.name = 'runs';
     else if (seg[0] === 'catalog') page.name = 'catalog';
+    else if (seg[0] === 'benchmark') page.name = 'benchmark';
     else if (seg[0] === 'tools') {
       page.name = 'tools';
       page.id = seg[1] || '';
@@ -4232,6 +4235,15 @@ ${esc(policyDraft.description)}</textarea
     if ($('#about-inline')) $('#about-inline').onclick = showAbout;
     bindProductActions();
   };
+  const loadBenchmark = async function (container) {
+    try {
+      const { mount } = await import('./meter-benchmark.js');
+      await mount(container, esc);
+    } catch {
+      container.innerHTML = '<div class="panel empty" role="alert">实测记录加载或校验失败。<button class="link-btn">重新加载</button></div>';
+      container.querySelector('button').onclick = () => loadBenchmark(container);
+    }
+  };
   const render = function () {
     Object.values(assistantViews).forEach(view => view.controller?.pause());
     reuseCanvas?.destroy();
@@ -4251,6 +4263,7 @@ ${esc(policyDraft.description)}</textarea
           artifact: () => artifactPage(artifactById(page.id)),
           tools: toolsPage,
           policy: policyPage,
+          benchmark: () => '<div id="meter-benchmark"><div class="panel empty" role="status">正在加载实测记录…</div></div>',
           newpolicy: newPolicyPage,
         }[route] || workflowsPage
       )();
@@ -4260,7 +4273,7 @@ ${esc(policyDraft.description)}</textarea
     }
     $('#main').innerHTML =
       html +
-      /* HTML */ `<footer class="footnote">
+      (route === 'benchmark' ? '' : /* HTML */ `<footer class="footnote">
           <span>溯研 / AI4S 工作台</span
           ><span
             >${storageOK ? '浏览器备份可用' : '浏览器备份受限'} ·
@@ -4269,7 +4282,7 @@ ${esc(policyDraft.description)}</textarea
             <button class="link-btn" data-action="import-state">导入</button> ·
             <button class="link-btn" id="about-inline">体验说明</button></span
           >
-        </footer>`;
+        </footer>`);
     const group =
       {
         workflow: 'workflows',
@@ -4298,9 +4311,16 @@ ${esc(policyDraft.description)}</textarea
         artifact: '产物详情',
         tools: activeTool ? toolInfo[activeTool].name : '常用工具',
         policy: '复用与存储',
+        benchmark: '复用实测',
         newpolicy: '新增策略',
       }[route] || '工作流';
-    $('#active-context').textContent = '当前流程 · ' + workflowInfo[activeWorkflow].short;
+    const benchmark = route === 'benchmark';
+    $('#project-label').textContent = $('#project-crumb').textContent = benchmark ? '云端验证' : '分子设计探索';
+    $('#active-context').textContent = benchmark ? '合成电表 · 只读快照' : '当前流程 · ' + workflowInfo[activeWorkflow].short;
+    if (benchmark) {
+      $('.nav-item.active').scrollIntoView({block: 'nearest', inline: 'nearest'});
+      void loadBenchmark($('#meter-benchmark'));
+    }
     showMember();
     $('#workflow-count').textContent = Object.keys(workflowInfo).length;
     $('#catalog-count').textContent = product.catalog.filter(visible).length;
@@ -4331,7 +4351,7 @@ ${esc(policyDraft.description)}</textarea
     if (!restored) seedProduct();
     selectWorkflowContext(product.selectedWorkflow);
     readRoute();
-    saveProduct();
+    if (route !== 'benchmark') saveProduct();
     render();
     $('#help-btn').onclick = showAbout;
     const global = $('#global-search');
@@ -4397,7 +4417,7 @@ ${esc(policyDraft.description)}</textarea
       }
     };
     window.addEventListener('pagehide', () => {
-      saveProduct();
+      if (route !== 'benchmark') saveProduct();
       void DemoAPI.flush();
     });
     if (serverSaved.conflict)
@@ -4443,11 +4463,13 @@ ${esc(policyDraft.description)}</textarea
   const refreshRegisteredWorkflows = async function () {
     const result = await DemoAPI.registeredWorkflows();
     for (const workflow of result.workflows) workflowInfo[workflow.id] = workflow;
-    saveProduct();
+    if (route !== 'benchmark') saveProduct();
     return result.workflows;
   };
   bootProduct();
-  void refreshRegisteredWorkflows().then(() => { readRoute(); render(); }).catch(() => {});
+  void refreshRegisteredWorkflows().then(() => {
+    if (route !== 'benchmark') { readRoute(); render(); }
+  }).catch(() => {});
 })().catch((error) => {
   console.error(error);
   const main = document.querySelector('#main');
